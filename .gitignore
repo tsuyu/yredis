@@ -1,0 +1,25 @@
+# Build output
+/target/
+**/*.rs.bk
+*.pdb
+
+# Cargo.lock is intentionally NOT ignored: this crate is a binary, so the
+# lockfile is committed to keep builds reproducible.
+
+# Editors / IDEs
+.vscode/
+.idea/
+*.swp
+*~
+
+# Local runtime state. The app writes these under %APPDATA%\redis-tool, but keep
+# them out of the repo in case the data directory is ever pointed here: they can
+# contain server endpoints, audit history and exported key values.
+/config.json
+/audit.jsonl
+/exports/
+
+# OS noise
+Thumbs.db
+desktop.ini
+.DS_Store
