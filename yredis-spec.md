@@ -1,4 +1,4 @@
-# Redis Management Tool --- Product Specification
+# yRedis --- Product Specification
 
 ## 1. Overview
 

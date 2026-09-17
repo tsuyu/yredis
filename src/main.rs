@@ -1,4 +1,4 @@
-//! Redis management and performance tool for Windows.
+//! yRedis - Redis management and performance tool for Windows.
 //!
 //! A native desktop client: the UI thread renders, one worker thread per Redis
 //! server does all network IO, and a host agent samples Windows counters.
@@ -21,12 +21,12 @@ fn main() -> eframe::Result<()> {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1440.0, 900.0])
             .with_min_inner_size([1024.0, 640.0])
-            .with_title("Redis Management Tool"),
+            .with_title("yRedis"),
         ..Default::default()
     };
 
     eframe::run_native(
-        "Redis Management Tool",
+        "yRedis",
         options,
         Box::new(|cc| Ok(Box::new(app::App::new(cc)))),
     )

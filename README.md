@@ -1,8 +1,8 @@
-# Redis Management Tool
+# yRedis
 
 Native Windows desktop client for managing, monitoring and diagnosing Redis,
 built with Rust + egui/eframe. Implements the product specification in
-[redis-management-tool-spec.md](redis-management-tool-spec.md).
+[yredis-spec.md](yredis-spec.md).
 
 ```
 cargo run --release
@@ -118,9 +118,9 @@ list falls back to what `INFO Keyspace` reports rather than assuming 16.
 
 | Path | Contents |
 | --- | --- |
-| `%APPDATA%\redis-tool\config.json` | Servers, role, UI preferences (no secrets) |
-| `%APPDATA%\redis-tool\audit.jsonl` | Audit records, append-only |
-| `%APPDATA%\redis-tool\exports\` | Key exports written from the inspector |
+| `%APPDATA%\yRedis\config.json` | Servers, role, UI preferences (no secrets) |
+| `%APPDATA%\yRedis\audit.jsonl` | Audit records, append-only |
+| `%APPDATA%\yRedis\exports\` | Key exports written from the inspector |
 | Windows Credential Manager | Redis passwords, keyed by server id |
 
 ## Roles

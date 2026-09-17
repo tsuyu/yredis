@@ -2695,23 +2695,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "redis-tool"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "chrono",
- "eframe",
- "egui",
- "egui_extras",
- "egui_plot",
- "keyring",
- "redis",
- "serde",
- "serde_json",
- "sysinfo",
-]
-
-[[package]]
 name = "redox_syscall"
 version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4619,6 +4602,23 @@ dependencies = [
  "quote",
  "syn 2.0.119",
  "synstructure",
+]
+
+[[package]]
+name = "yredis"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "eframe",
+ "egui",
+ "egui_extras",
+ "egui_plot",
+ "keyring",
+ "redis",
+ "serde",
+ "serde_json",
+ "sysinfo",
 ]
 
 [[package]]

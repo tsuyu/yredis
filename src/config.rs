@@ -8,7 +8,7 @@ use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
-const KEYRING_SERVICE: &str = "redis-tool";
+const KEYRING_SERVICE: &str = "yRedis";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum AuthMethod {
@@ -174,7 +174,7 @@ pub fn data_dir() -> PathBuf {
     let base = std::env::var("APPDATA")
         .map(PathBuf::from)
         .unwrap_or_else(|_| std::env::temp_dir());
-    base.join("redis-tool")
+    base.join("yRedis")
 }
 
 pub fn config_path() -> PathBuf {
