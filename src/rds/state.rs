@@ -63,6 +63,8 @@ pub struct ServerState {
     pub clients: Vec<ClientInfo>,
     pub slowlog: Vec<SlowEntry>,
     pub config: Vec<ConfigEntry>,
+    /// When `config` was last filled by a `CONFIG GET *`.
+    pub config_loaded_at: Option<DateTime<Local>>,
     pub replicas: Vec<ReplicaInfo>,
     pub pubsub: Vec<PubSubChannel>,
     pub pubsub_patterns: i64,
@@ -92,6 +94,8 @@ pub struct ServerState {
     pub page_size: usize,
     pub scan_delay_ms: u64,
     pub slowlog_fetch: usize,
+    /// Seconds between automatic `CONFIG GET *` refreshes; 0 disables them.
+    pub config_refresh_secs: u64,
 }
 
 impl ServerState {
@@ -103,6 +107,7 @@ impl ServerState {
             clients: Vec::new(),
             slowlog: Vec::new(),
             config: Vec::new(),
+            config_loaded_at: None,
             replicas: Vec::new(),
             pubsub: Vec::new(),
             pubsub_patterns: 0,
@@ -125,7 +130,19 @@ impl ServerState {
             page_size: 200,
             scan_delay_ms: 5,
             slowlog_fetch: 128,
+            config_refresh_secs: 0,
         }
+    }
+
+    /// Poll ticks between automatic `CONFIG GET *` refreshes, 0 when disabled.
+    ///
+    /// The worker counts ticks, not seconds, so the configured interval is
+    /// expressed in whatever poll period the server is currently running at.
+    pub fn config_refresh_ticks(&self) -> u64 {
+        if self.config_refresh_secs == 0 {
+            return 0;
+        }
+        (self.config_refresh_secs * 1000 / self.refresh_ms.max(1)).max(1)
     }
 
     /// Number of databases the server exposes, when it can be known.

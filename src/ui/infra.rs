@@ -4,7 +4,7 @@
 use super::{dot, metric, require_connection, section, AMBER, DIM, GREEN, RED};
 use crate::app::App;
 use crate::host::HostCmd;
-use crate::rds::{config_is_dangerous, config_needs_restart, Cmd, ConfigGroup};
+use crate::rds::{config_is_dangerous, config_needs_restart, Cmd, ConfigEntry, ConfigGroup, Notice};
 use crate::util::{ago, ellipsize, fmt_bytes, fmt_count, fmt_duration, fmt_percent, fmt_unix};
 use egui::{RichText, Ui};
 use egui_extras::{Column, TableBuilder};
@@ -193,9 +193,9 @@ pub fn config_view(app: &mut App, ui: &mut Ui) {
         return;
     }
     let Some(shared) = app.current().map(|h| Arc::clone(&h.state)) else { return };
-    let (entries, unsupported) = {
+    let (entries, unsupported, loaded_at) = {
         let Ok(state) = shared.lock() else { return };
-        (state.config.clone(), state.unsupported.clone())
+        (state.config.clone(), state.unsupported.clone(), state.config_loaded_at)
     };
 
     if super::unsupported_banner(
@@ -221,6 +221,34 @@ pub fn config_view(app: &mut App, ui: &mut Ui) {
         if ui.button("Reload").clicked() {
             app.send_read(Cmd::LoadConfig);
         }
+    });
+
+    ui.horizontal_wrapped(|ui| {
+        config_auto_refresh(app, ui);
+        ui.separator();
+        if ui
+            .button("Export JSON")
+            .on_hover_text("Writes every parameter, not only the filtered ones, to the exports folder")
+            .clicked()
+        {
+            export_config(app, &entries, ExportFormat::Json);
+        }
+        if ui
+            .button("Export .conf")
+            .on_hover_text("Same values as redis.conf directives, ready to diff against a config file")
+            .clicked()
+        {
+            export_config(app, &entries, ExportFormat::Conf);
+        }
+        ui.separator();
+        ui.label(
+            RichText::new(match loaded_at {
+                Some(at) => format!("Read {} ago", ago(at)),
+                None => "Not read yet".to_string(),
+            })
+            .color(DIM)
+            .small(),
+        );
     });
 
     let needle = app.config_search.to_lowercase();
@@ -267,7 +295,7 @@ pub fn config_view(app: &mut App, ui: &mut Ui) {
         .body(|body| {
             body.rows(20.0, visible.len(), |mut row| {
                 let entry = &visible[row.index()];
-                let secret = entry.name.contains("pass") || entry.name.contains("auth");
+                let secret = config_is_secret(&entry.name);
                 row.col(|ui| {
                     ui.label(RichText::new(&entry.name).color(GREEN));
                 });
@@ -305,6 +333,159 @@ pub fn config_view(app: &mut App, ui: &mut Ui) {
         app.config_edit = Some(request);
     }
     config_editor(app, ui);
+}
+
+/// Interval picker for the background `CONFIG GET *` refresh. The choice is
+/// stored per server, so it survives a reconnect.
+fn config_auto_refresh(app: &mut App, ui: &mut Ui) {
+    const CHOICES: [(u64, &str); 5] =
+        [(0, "Off"), (30, "30s"), (60, "1m"), (300, "5m"), (900, "15m")];
+    let Some(index) = app.selected else { return };
+    let Some(current) = app.cfg.servers.get(index).map(|c| c.config_refresh_secs) else { return };
+    let label = CHOICES
+        .iter()
+        .find(|(secs, _)| *secs == current)
+        .map(|(_, label)| *label)
+        .unwrap_or("Custom");
+
+    let mut chosen = current;
+    ui.label(RichText::new("Auto refresh").color(DIM));
+    egui::ComboBox::from_id_salt("config_auto_refresh")
+        .selected_text(label)
+        .width(80.0)
+        .show_ui(ui, |ui| {
+            for (secs, text) in CHOICES {
+                ui.selectable_value(&mut chosen, secs, text);
+            }
+        });
+    if chosen != current {
+        app.cfg.servers[index].config_refresh_secs = chosen;
+        app.servers[index].sync_settings(&app.cfg.servers[index]);
+        app.save();
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ExportFormat {
+    Json,
+    Conf,
+}
+
+impl ExportFormat {
+    fn extension(self) -> &'static str {
+        match self {
+            ExportFormat::Json => "json",
+            ExportFormat::Conf => "conf",
+        }
+    }
+}
+
+/// Parameters holding a credential. Masked in the table and in exports, so a
+/// config dump can be attached to a ticket without leaking the password.
+fn config_is_secret(name: &str) -> bool {
+    name.contains("pass") || name.contains("auth")
+}
+
+const SECRET_PLACEHOLDER: &str = "<set, hidden>";
+
+fn config_export_text(server: &str, entries: &[ConfigEntry], format: ExportFormat) -> String {
+    let masked = |entry: &ConfigEntry| {
+        if config_is_secret(&entry.name) && !entry.value.is_empty() {
+            SECRET_PLACEHOLDER.to_string()
+        } else {
+            entry.value.clone()
+        }
+    };
+    let now = chrono::Local::now().to_rfc3339();
+    match format {
+        ExportFormat::Json => {
+            let parameters: Vec<serde_json::Value> = entries
+                .iter()
+                .map(|entry| {
+                    serde_json::json!({
+                        "name": entry.name,
+                        "value": masked(entry),
+                        "group": entry.group.label(),
+                        "secret": config_is_secret(&entry.name),
+                        "restart_required": config_needs_restart(&entry.name),
+                        "high_impact": config_is_dangerous(&entry.name),
+                    })
+                })
+                .collect();
+            let document = serde_json::json!({
+                "server": server,
+                "exported_at": now,
+                "parameter_count": entries.len(),
+                "secrets_masked": true,
+                "parameters": parameters,
+            });
+            serde_json::to_string_pretty(&document).unwrap_or_default()
+        }
+        ExportFormat::Conf => {
+            let mut out = format!(
+                "# CONFIG GET * from {server}\n# Exported {now} by yRedis\n# Secret values are masked.\n"
+            );
+            for entry in entries {
+                let value = masked(entry);
+                // Empty and multi-word values need quoting to stay valid config
+                // directives; a masked one is commented out rather than quoted.
+                if config_is_secret(&entry.name) && !entry.value.is_empty() {
+                    out.push_str(&format!("# {} {}\n", entry.name, SECRET_PLACEHOLDER));
+                } else if value.is_empty() || value.contains(' ') {
+                    out.push_str(&format!("{} \"{}\"\n", entry.name, value));
+                } else {
+                    out.push_str(&format!("{} {}\n", entry.name, value));
+                }
+            }
+            out
+        }
+    }
+}
+
+/// Writes every parameter to the exports folder and records the export in the
+/// audit log, the same way a key export is recorded.
+fn export_config(app: &mut App, entries: &[ConfigEntry], format: ExportFormat) {
+    let Some(server) = app.current().map(|h| h.cfg.name.clone()) else { return };
+    if entries.is_empty() {
+        app.toasts.push(Notice::error("No configuration loaded yet"));
+        return;
+    }
+    let text = config_export_text(&server, entries, format);
+    let dir = crate::config::data_dir().join("exports");
+    let name = format!(
+        "config-{}-{}.{}",
+        sanitize_name(&server),
+        chrono::Local::now().format("%Y%m%d-%H%M%S"),
+        format.extension()
+    );
+    let path = dir.join(name);
+    let result = std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(&path, text));
+
+    let mut entry = crate::audit::AuditEntry::new(&server, "EXPORT CONFIG", "CONFIG GET *")
+        .after(path.display().to_string());
+    match &result {
+        Ok(()) => {
+            app.toasts.push(Notice::info(format!(
+                "Exported {} parameters to {}",
+                entries.len(),
+                path.display()
+            )));
+        }
+        Err(e) => {
+            entry = entry.failed(e.to_string());
+            app.toasts.push(Notice::error(format!("Export failed: {e}")));
+        }
+    }
+    if crate::audit::record(&entry).is_ok() {
+        app.reload_audit();
+    }
+}
+
+fn sanitize_name(name: &str) -> String {
+    name.chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+        .take(60)
+        .collect()
 }
 
 fn config_editor(app: &mut App, ui: &mut Ui) {

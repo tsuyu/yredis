@@ -79,6 +79,10 @@ pub struct ServerConfig {
     pub db: i64,
     pub refresh_ms: u64,
     pub scan_count: usize,
+    /// Seconds between automatic `CONFIG GET *` refreshes. 0 keeps the original
+    /// behaviour: read once on connect and then only on demand.
+    #[serde(default)]
+    pub config_refresh_secs: u64,
     /// When set, the worker refuses every write/destructive command.
     pub read_only: bool,
     pub connect_timeout_ms: u64,
@@ -98,6 +102,7 @@ impl Default for ServerConfig {
             db: 0,
             refresh_ms: 1000,
             scan_count: 500,
+            config_refresh_secs: 0,
             read_only: true,
             connect_timeout_ms: 4000,
         }

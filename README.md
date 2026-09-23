@@ -66,7 +66,9 @@ MVP (spec section 25), in full:
 7. Slowlog - threshold filters, worst-duration ranking, per-command frequency.
 8. Client monitor - full `CLIENT LIST` detail, idle and output-buffer flags.
 9. Configuration viewer - grouped, searchable, with restart-required and
-   high-impact markers; edits require Admin and a typed confirmation.
+   high-impact markers; optional auto-refresh (30s to 15m, per server) and
+   export of every parameter to JSON or a `redis.conf`-style file with secrets
+   masked; edits require Admin and a typed confirmation.
 10. Audit log - every administrative action with before/after state, result and
     request id, filterable in-app.
 
@@ -120,7 +122,7 @@ list falls back to what `INFO Keyspace` reports rather than assuming 16.
 | --- | --- |
 | `%APPDATA%\yRedis\config.json` | Servers, role, UI preferences (no secrets) |
 | `%APPDATA%\yRedis\audit.jsonl` | Audit records, append-only |
-| `%APPDATA%\yRedis\exports\` | Key exports written from the inspector |
+| `%APPDATA%\yRedis\exports\` | Key exports from the inspector, config exports from the Config tab |
 | Windows Credential Manager | Redis passwords, keyed by server id |
 
 ## Roles

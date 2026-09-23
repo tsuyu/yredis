@@ -204,7 +204,10 @@ fn run_command(ctx: &WorkerCtx, c: &mut redis::Connection, cmd: Cmd) {
                         })
                         .collect();
                     entries.sort_by(|a, b| a.name.cmp(&b.name));
-                    with_state(ctx, |s| s.config = entries.clone());
+                    with_state(ctx, |s| {
+                        s.config = entries.clone();
+                        s.config_loaded_at = Some(chrono::Local::now());
+                    });
                 }
                 Err(e) => report_aux_failure(ctx, "CONFIG GET", &e),
             }
@@ -672,7 +675,10 @@ fn poll(
     if every(10) && available("PUBSUB") {
         run_command(ctx, c, Cmd::LoadPubSub);
     }
-    if tick == 1 && available("CONFIG GET") {
+    // CONFIG GET * is read once on connect, and again on the configured
+    // interval when auto-refresh is on.
+    let config_ticks = ctx.state.lock().map(|s| s.config_refresh_ticks()).unwrap_or(0);
+    if available("CONFIG GET") && (tick == 1 || (config_ticks > 0 && every(config_ticks))) {
         run_command(ctx, c, Cmd::LoadConfig);
     }
 }

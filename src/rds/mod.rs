@@ -32,6 +32,9 @@ impl ServerHandle {
             cfg.db,
             cfg.scan_count,
         )));
+        if let Ok(mut state) = state.lock() {
+            state.config_refresh_secs = cfg.config_refresh_secs;
+        }
         let cancel = Arc::new(AtomicBool::new(false));
         let (tx, rx) = channel();
         let ctx = worker::WorkerCtx {
@@ -112,6 +115,7 @@ impl ServerHandle {
             state.refresh_ms = cfg.refresh_ms;
             state.read_only = cfg.read_only;
             state.scan_count = cfg.scan_count;
+            state.config_refresh_secs = cfg.config_refresh_secs;
         }
     }
 
