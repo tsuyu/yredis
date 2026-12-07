@@ -1,7 +1,7 @@
 //! Replication, persistence, configuration and the Windows host view
 //! (spec sections 14, 15, 16, 22).
 
-use super::{dot, metric, require_connection, section, AMBER, DIM, GREEN, RED};
+use super::{dot, metric, require_connection, section, amber, dim, green, red};
 use crate::app::App;
 use crate::host::HostCmd;
 use crate::rds::{config_is_dangerous, config_needs_restart, Cmd, ConfigEntry, ConfigGroup, Notice};
@@ -24,37 +24,37 @@ pub fn replication_view(app: &mut App, ui: &mut Ui) {
 
     let role = info.role().to_string();
     ui.horizontal_wrapped(|ui| {
-        metric(ui, "Role", role.to_uppercase(), Some(info.text("redis_mode").to_string()), GREEN);
-        metric(ui, "Replication offset", fmt_count(info.num("master_repl_offset").unwrap_or(0.0)), Some(format!("id {}", ellipsize(info.text("master_replid"), 16))), DIM);
+        metric(ui, "Role", role.to_uppercase(), Some(info.text("redis_mode").to_string()), green());
+        metric(ui, "Replication offset", fmt_count(info.num("master_repl_offset").unwrap_or(0.0)), Some(format!("id {}", ellipsize(info.text("master_replid"), 16))), dim());
         if role == "master" {
-            metric(ui, "Connected replicas", fmt_count(replicas.len() as f64), Some(format!("min-replicas-to-write {}", info.text("min_slaves_to_write"))), GREEN);
+            metric(ui, "Connected replicas", fmt_count(replicas.len() as f64), Some(format!("min-replicas-to-write {}", info.text("min_slaves_to_write"))), green());
         } else {
             let link = info.text("master_link_status").to_string();
-            metric(ui, "Master link", link.to_uppercase(), Some(format!("{}:{}", info.text("master_host"), info.text("master_port"))), if link == "up" { GREEN } else { RED });
-            metric(ui, "Last IO", format!("{}s ago", info.text("master_last_io_seconds_ago")), Some(format!("sync in progress {}", info.text("master_sync_in_progress"))), DIM);
-            metric(ui, "Read-only replica", info.text("slave_read_only").to_string(), Some(format!("priority {}", info.text("slave_priority"))), DIM);
+            metric(ui, "Master link", link.to_uppercase(), Some(format!("{}:{}", info.text("master_host"), info.text("master_port"))), if link == "up" { green() } else { red() });
+            metric(ui, "Last IO", format!("{}s ago", info.text("master_last_io_seconds_ago")), Some(format!("sync in progress {}", info.text("master_sync_in_progress"))), dim());
+            metric(ui, "Read-only replica", info.text("slave_read_only").to_string(), Some(format!("priority {}", info.text("slave_priority"))), dim());
         }
-        metric(ui, "Backlog", fmt_bytes(info.num("repl_backlog_size").unwrap_or(0.0)), Some(format!("active {}", info.text("repl_backlog_active"))), DIM);
+        metric(ui, "Backlog", fmt_bytes(info.num("repl_backlog_size").unwrap_or(0.0)), Some(format!("active {}", info.text("repl_backlog_active"))), dim());
     });
 
     if role == "master" {
         section(ui, "Replicas");
         if replicas.is_empty() {
-            ui.label(RichText::new("No replicas are attached to this master.").color(DIM));
+            ui.label(RichText::new("No replicas are attached to this master.").color(dim()));
         }
         for replica in &replicas {
             let lagging = replica.lag_secs >= app.thresholds.replica_lag_secs;
             let online = replica.state == "online";
             egui::Frame::group(ui.style()).show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    dot(ui, if !online || lagging { RED } else { GREEN });
+                    dot(ui, if !online || lagging { red() } else { green() });
                     ui.label(RichText::new(format!("{}:{}", replica.ip, replica.port)).strong());
-                    ui.label(RichText::new(format!("state {}", replica.state)).color(if online { DIM } else { RED }));
-                    ui.label(RichText::new(format!("lag {}s", replica.lag_secs)).color(if lagging { RED } else { DIM }));
-                    ui.label(RichText::new(format!("offset {}", fmt_count(replica.offset as f64))).color(DIM));
+                    ui.label(RichText::new(format!("state {}", replica.state)).color(if online { dim() } else { red() }));
+                    ui.label(RichText::new(format!("lag {}s", replica.lag_secs)).color(if lagging { red() } else { dim() }));
+                    ui.label(RichText::new(format!("offset {}", fmt_count(replica.offset as f64))).color(dim()));
                     let behind = info.num("master_repl_offset").unwrap_or(0.0) - replica.offset as f64;
                     if behind > 0.0 {
-                        ui.label(RichText::new(format!("{} bytes behind", fmt_count(behind))).color(AMBER));
+                        ui.label(RichText::new(format!("{} bytes behind", fmt_count(behind))).color(amber()));
                     }
                 });
             });
@@ -63,7 +63,7 @@ pub fn replication_view(app: &mut App, ui: &mut Ui) {
         super::range_picker(app, ui);
         let window = app.window();
         let Ok(state) = shared.lock() else { return };
-        super::chart(ui, &state, "repl-lag", 140.0, window, &[("replica_lag", "worst replica lag (s)", AMBER)], |v| format!("{v:.0}s"));
+        super::chart(ui, &state, "repl-lag", 140.0, window, &[("replica_lag", "worst replica lag (s)", amber())], |v| format!("{v:.0}s"));
     } else if role == "slave" {
         section(ui, "Replication link");
         egui::Grid::new("repl-detail").num_columns(2).spacing([16.0, 4.0]).show(ui, |ui| {
@@ -77,7 +77,7 @@ pub fn replication_view(app: &mut App, ui: &mut Ui) {
         if info.text("master_link_status") != "up" {
             ui.label(
                 RichText::new("This replica is not receiving updates from its master; reads served here are stale.")
-                    .color(RED),
+                    .color(red()),
             );
         }
     }
@@ -102,10 +102,10 @@ pub fn persistence_view(app: &mut App, ui: &mut Ui) {
     let save_age = chrono::Local::now().timestamp() - last_save;
 
     ui.horizontal_wrapped(|ui| {
-        metric(ui, "RDB", if rdb_ok { "HEALTHY" } else { "FAILING" }.into(), Some(format!("last save {}", fmt_duration(save_age))), if rdb_ok { GREEN } else { RED });
-        metric(ui, "AOF", if !aof_enabled { "OFF".into() } else if aof_ok { "HEALTHY".to_string() } else { "FAILING".into() }, Some(format!("rewrite {}", if info.int("aof_rewrite_in_progress").unwrap_or(0) == 1 { "running" } else { "idle" })), if !aof_enabled { AMBER } else if aof_ok { GREEN } else { RED });
-        metric(ui, "Changes since save", fmt_count(info.num("rdb_changes_since_last_save").unwrap_or(0.0)), Some(format!("loading {}", info.text("loading"))), DIM);
-        metric(ui, "Last save duration", format!("{}s", info.text("rdb_last_bgsave_time_sec")), Some(format!("current {}s", info.text("rdb_current_bgsave_time_sec"))), DIM);
+        metric(ui, "RDB", if rdb_ok { "HEALTHY" } else { "FAILING" }.into(), Some(format!("last save {}", fmt_duration(save_age))), if rdb_ok { green() } else { red() });
+        metric(ui, "AOF", if !aof_enabled { "OFF".into() } else if aof_ok { "HEALTHY".to_string() } else { "FAILING".into() }, Some(format!("rewrite {}", if info.int("aof_rewrite_in_progress").unwrap_or(0) == 1 { "running" } else { "idle" })), if !aof_enabled { amber() } else if aof_ok { green() } else { red() });
+        metric(ui, "Changes since save", fmt_count(info.num("rdb_changes_since_last_save").unwrap_or(0.0)), Some(format!("loading {}", info.text("loading"))), dim());
+        metric(ui, "Last save duration", format!("{}s", info.text("rdb_last_bgsave_time_sec")), Some(format!("current {}s", info.text("rdb_current_bgsave_time_sec"))), dim());
     });
 
     section(ui, "RDB");
@@ -143,7 +143,7 @@ pub fn persistence_view(app: &mut App, ui: &mut Ui) {
                 RichText::new(format!(
                     "AOF has grown {growth:.0}% over its base size; auto-aof-rewrite-percentage decides when Redis rewrites it."
                 ))
-                .color(DIM),
+                .color(dim()),
             );
         }
     }
@@ -172,16 +172,16 @@ pub fn persistence_view(app: &mut App, ui: &mut Ui) {
         });
     });
     if read_only {
-        ui.label(RichText::new("Connection is read-only.").color(DIM).small());
+        ui.label(RichText::new("Connection is read-only.").color(dim()).small());
     } else if !admin {
-        ui.label(RichText::new("Requires Admin role.").color(DIM).small());
+        ui.label(RichText::new("Requires Admin role.").color(dim()).small());
     }
     ui.label(
         RichText::new(
             "Snapshot files stay on the Redis host; copying them off the machine is outside what \
              this tool does.",
         )
-        .color(DIM)
+        .color(dim())
         .small(),
     );
 }
@@ -208,7 +208,7 @@ pub fn config_view(app: &mut App, ui: &mut Ui) {
     }
 
     ui.horizontal_wrapped(|ui| {
-        ui.label(RichText::new("Search").color(DIM));
+        ui.label(RichText::new("Search").color(dim()));
         ui.add(egui::TextEdit::singleline(&mut app.config_search).desired_width(200.0).hint_text("maxmemory"));
         if ui.selectable_label(app.config_group.is_none(), "All").clicked() {
             app.config_group = None;
@@ -246,7 +246,7 @@ pub fn config_view(app: &mut App, ui: &mut Ui) {
                 Some(at) => format!("Read {} ago", ago(at)),
                 None => "Not read yet".to_string(),
             })
-            .color(DIM)
+            .color(dim())
             .small(),
         );
     });
@@ -270,7 +270,7 @@ pub fn config_view(app: &mut App, ui: &mut Ui) {
             visible.len(),
             entries.len()
         ))
-        .color(DIM)
+        .color(dim())
         .small(),
     );
 
@@ -297,7 +297,7 @@ pub fn config_view(app: &mut App, ui: &mut Ui) {
                 let entry = &visible[row.index()];
                 let secret = config_is_secret(&entry.name);
                 row.col(|ui| {
-                    ui.label(RichText::new(&entry.name).color(GREEN));
+                    ui.label(RichText::new(&entry.name).color(green()));
                 });
                 row.col(|ui| {
                     let shown = if secret && !entry.value.is_empty() {
@@ -310,13 +310,13 @@ pub fn config_view(app: &mut App, ui: &mut Ui) {
                     ui.label(shown).on_hover_text(if secret { "Hidden by this tool".to_string() } else { entry.value.clone() });
                 });
                 row.col(|ui| {
-                    ui.label(RichText::new(entry.group.label()).color(DIM).small());
+                    ui.label(RichText::new(entry.group.label()).color(dim()).small());
                 });
                 row.col(|ui| {
                     if config_needs_restart(&entry.name) {
-                        ui.label(RichText::new("restart required").color(AMBER).small());
+                        ui.label(RichText::new("restart required").color(amber()).small());
                     } else if config_is_dangerous(&entry.name) {
-                        ui.label(RichText::new("high impact").color(AMBER).small());
+                        ui.label(RichText::new("high impact").color(amber()).small());
                     }
                 });
                 row.col(|ui| {
@@ -349,7 +349,7 @@ fn config_auto_refresh(app: &mut App, ui: &mut Ui) {
         .unwrap_or("Custom");
 
     let mut chosen = current;
-    ui.label(RichText::new("Auto refresh").color(DIM));
+    ui.label(RichText::new("Auto refresh").color(dim()));
     egui::ComboBox::from_id_salt("config_auto_refresh")
         .selected_text(label)
         .width(80.0)
@@ -499,21 +499,21 @@ fn config_editor(app: &mut App, ui: &mut Ui) {
         .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
         .show(ui.ctx(), |ui| {
             ui.set_min_width(420.0);
-            ui.label(RichText::new(&name).color(GREEN).strong());
+            ui.label(RichText::new(&name).color(green()).strong());
             ui.add(egui::TextEdit::singleline(&mut value).desired_width(f32::INFINITY));
             if config_needs_restart(&name) {
-                ui.label(RichText::new("This parameter only takes effect after Redis restarts.").color(AMBER).small());
+                ui.label(RichText::new("This parameter only takes effect after Redis restarts.").color(amber()).small());
             }
             if config_is_dangerous(&name) {
                 ui.label(
                     RichText::new("High impact: a wrong value here can stop Redis accepting writes or expose it on the network.")
-                        .color(RED)
+                        .color(red())
                         .small(),
                 );
             }
             ui.label(
                 RichText::new("CONFIG SET changes the running server only; the change is recorded in the audit log.")
-                    .color(DIM)
+                    .color(dim())
                     .small(),
             );
             ui.add_space(8.0);
@@ -555,16 +555,16 @@ pub fn host_view(app: &mut App, ui: &mut Ui) {
     let local = app.current().map(|h| crate::host::is_local_endpoint(&h.cfg.host)).unwrap_or(false);
 
     ui.horizontal_wrapped(|ui| {
-        metric(ui, "Host", if snapshot.hostname.is_empty() { "-".into() } else { snapshot.hostname.clone() }, Some(snapshot.os.clone()), GREEN);
-        metric(ui, "CPU", format!("{:.0}%", snapshot.cpu_percent), Some(format!("{} logical cores", snapshot.cpu_cores)), if snapshot.cpu_percent > 85.0 { AMBER } else { GREEN });
+        metric(ui, "Host", if snapshot.hostname.is_empty() { "-".into() } else { snapshot.hostname.clone() }, Some(snapshot.os.clone()), green());
+        metric(ui, "CPU", format!("{:.0}%", snapshot.cpu_percent), Some(format!("{} logical cores", snapshot.cpu_cores)), if snapshot.cpu_percent > 85.0 { amber() } else { green() });
         metric(
             ui,
             "Memory",
             format!("{} / {}", fmt_bytes(snapshot.memory_used as f64), fmt_bytes(snapshot.memory_total as f64)),
             Some(fmt_percent(snapshot.memory_used as f64 / snapshot.memory_total.max(1) as f64)),
-            DIM,
+            dim(),
         );
-        metric(ui, "Network", format!("{}/s in", fmt_bytes(snapshot.net_in_rate)), Some(format!("{}/s out", fmt_bytes(snapshot.net_out_rate))), DIM);
+        metric(ui, "Network", format!("{}/s in", fmt_bytes(snapshot.net_in_rate)), Some(format!("{}/s out", fmt_bytes(snapshot.net_out_rate))), dim());
         metric(
             ui,
             "Swap",
@@ -574,9 +574,9 @@ pub fn host_view(app: &mut App, ui: &mut Ui) {
                 format!("{} / {}", fmt_bytes(snapshot.swap_used as f64), fmt_bytes(snapshot.swap_total as f64))
             },
             Some("paging file".into()),
-            if snapshot.swap_total > 0 && snapshot.swap_used * 4 > snapshot.swap_total { AMBER } else { DIM },
+            if snapshot.swap_total > 0 && snapshot.swap_used * 4 > snapshot.swap_total { amber() } else { dim() },
         );
-        metric(ui, "Host uptime", fmt_duration(snapshot.uptime_secs as i64), snapshot.updated_at.map(ago), DIM);
+        metric(ui, "Host uptime", fmt_duration(snapshot.uptime_secs as i64), snapshot.updated_at.map(ago), dim());
     });
 
     if !local {
@@ -586,7 +586,7 @@ pub fn host_view(app: &mut App, ui: &mut Ui) {
                 "The selected Redis server is not on this machine. Host and process metrics below \
                  describe the machine running this tool, not the Redis host.",
             )
-            .color(AMBER),
+            .color(amber()),
         );
     }
 
@@ -614,7 +614,7 @@ pub fn host_view(app: &mut App, ui: &mut Ui) {
                 } else {
                     "Not tracked: Redis runs on another host."
                 })
-                .color(DIM),
+                .color(dim()),
             );
         }
     }
@@ -641,10 +641,10 @@ pub fn host_view(app: &mut App, ui: &mut Ui) {
     if let Some(service) = &snapshot.service {
         ui.horizontal(|ui| {
             let running = service.state.eq_ignore_ascii_case("running");
-            dot(ui, if running { GREEN } else { RED });
+            dot(ui, if running { green() } else { red() });
             ui.label(RichText::new(&service.name).strong());
-            ui.label(RichText::new(&service.state).color(if running { GREEN } else { RED }));
-            ui.label(RichText::new(format!("startup {}", service.start_type)).color(DIM));
+            ui.label(RichText::new(&service.state).color(if running { green() } else { red() }));
+            ui.label(RichText::new(format!("startup {}", service.start_type)).color(dim()));
         });
     }
 
@@ -666,15 +666,15 @@ pub fn host_view(app: &mut App, ui: &mut Ui) {
 
     section(ui, "Windows Event Log");
     ui.horizontal(|ui| {
-        ui.label(RichText::new("Provider").color(DIM));
+        ui.label(RichText::new("Provider").color(dim()));
         ui.add(egui::TextEdit::singleline(&mut app.event_source).desired_width(140.0));
         if ui.button("Fetch last 20").clicked() {
             app.host.send(HostCmd::FetchEvents { source: app.event_source.clone(), max: 20 });
         }
-        ui.label(RichText::new("Reads the Application log for the given provider.").color(DIM).small());
+        ui.label(RichText::new("Reads the Application log for the given provider.").color(dim()).small());
     });
     if snapshot.events.is_empty() {
-        ui.label(RichText::new("No entries loaded.").color(DIM).small());
+        ui.label(RichText::new("No entries loaded.").color(dim()).small());
     } else {
         TableBuilder::new(ui)
             .id_salt("events")
@@ -698,9 +698,9 @@ pub fn host_view(app: &mut App, ui: &mut Ui) {
                     });
                     row.col(|ui| {
                         let color = match event.level.as_str() {
-                            "Error" | "Critical" => RED,
-                            "Warning" => AMBER,
-                            _ => DIM,
+                            "Error" | "Critical" => red(),
+                            "Warning" => amber(),
+                            _ => dim(),
                         };
                         ui.label(RichText::new(&event.level).color(color).small());
                     });
@@ -732,8 +732,8 @@ pub fn host_view(app: &mut App, ui: &mut Ui) {
             })
             .show(ui, |plot| {
                 for (key, label, color) in [
-                    ("host_cpu", "host CPU %", GREEN),
-                    ("proc_cpu", "redis process CPU %", AMBER),
+                    ("host_cpu", "host CPU %", green()),
+                    ("proc_cpu", "redis process CPU %", amber()),
                 ] {
                     let Some(series) = metrics.get(key) else { continue };
                     let points = series.window(window.0, window.1, 1200);
@@ -743,5 +743,5 @@ pub fn host_view(app: &mut App, ui: &mut Ui) {
                 }
             });
     }
-    ui.label(RichText::new(format!("Counters sampled every 2 s. {} disks tracked.", fmt_count(snapshot.disks.len() as f64))).color(DIM).small());
+    ui.label(RichText::new(format!("Counters sampled every 2 s. {} disks tracked.", fmt_count(snapshot.disks.len() as f64))).color(dim()).small());
 }

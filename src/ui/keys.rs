@@ -1,6 +1,6 @@
 //! Key browser and key inspector (spec sections 5 and 6).
 
-use super::{require_connection, section, AMBER, DIM, GREEN, RED};
+use super::{require_connection, section, amber, dim, green, red};
 use crate::app::App;
 use crate::rds::{Cmd, KeySort, KeyType, KeyValue};
 use crate::util::{ellipsize, fmt_bytes, fmt_count, fmt_ttl};
@@ -54,10 +54,10 @@ pub fn view(app: &mut App, ui: &mut Ui) {
                 fmt_count(visible.len() as f64),
                 if done { ", keyspace fully walked" } else { "" }
             ))
-            .color(DIM),
+            .color(dim()),
         );
         if scan_ms > 0 {
-            ui.label(RichText::new(format!("last page {scan_ms} ms")).color(DIM).small());
+            ui.label(RichText::new(format!("last page {scan_ms} ms")).color(dim()).small());
         }
         if scanning {
             ui.spinner();
@@ -105,7 +105,7 @@ pub fn view(app: &mut App, ui: &mut Ui) {
 fn db_strip(app: &mut App, ui: &mut Ui, databases: &[crate::rds::DatabaseRow], current: i64) {
     let mut switch: Option<i64> = None;
     ui.horizontal_wrapped(|ui| {
-        ui.label(RichText::new("Databases").color(DIM));
+        ui.label(RichText::new("Databases").color(dim()));
         for row in databases {
             let label = if row.keys == 0 {
                 format!("db{}", row.index)
@@ -113,7 +113,7 @@ fn db_strip(app: &mut App, ui: &mut Ui, databases: &[crate::rds::DatabaseRow], c
                 format!("db{} ({})", row.index, fmt_count(row.keys as f64))
             };
             let text = if row.keys == 0 {
-                RichText::new(label).color(DIM)
+                RichText::new(label).color(dim())
             } else {
                 RichText::new(label)
             };
@@ -147,7 +147,7 @@ average TTL {}",
 
 fn toolbar(app: &mut App, ui: &mut Ui) {
     ui.horizontal_wrapped(|ui| {
-        ui.label(RichText::new("Pattern").color(DIM));
+        ui.label(RichText::new("Pattern").color(dim()));
         let response = ui.add(
             egui::TextEdit::singleline(&mut app.keys_ui.pattern)
                 .desired_width(220.0)
@@ -177,16 +177,16 @@ fn toolbar(app: &mut App, ui: &mut Ui) {
                 }
             });
 
-        ui.label(RichText::new("Contains").color(DIM));
+        ui.label(RichText::new("Contains").color(dim()));
         ui.add(egui::TextEdit::singleline(&mut app.keys_ui.filter_text).desired_width(140.0));
 
-        ui.label(RichText::new("Min size").color(DIM));
+        ui.label(RichText::new("Min size").color(dim()));
         ui.add(egui::DragValue::new(&mut app.keys_ui.min_memory_kb).range(0.0..=1_000_000.0).suffix(" KB"));
 
         ui.checkbox(&mut app.keys_ui.only_no_ttl, "Only keys without TTL");
     });
     ui.horizontal(|ui| {
-        ui.label(RichText::new("Sort").color(DIM));
+        ui.label(RichText::new("Sort").color(dim()));
         for (label, sort) in [("Key", KeySort::Key), ("TTL", KeySort::Ttl), ("Memory", KeySort::Memory)] {
             if ui.selectable_label(app.keys_ui.sort == sort, label).clicked() {
                 if app.keys_ui.sort == sort {
@@ -197,10 +197,10 @@ fn toolbar(app: &mut App, ui: &mut Ui) {
                 }
             }
         }
-        ui.label(RichText::new(if app.keys_ui.sort_desc { "descending" } else { "ascending" }).color(DIM).small());
+        ui.label(RichText::new(if app.keys_ui.sort_desc { "descending" } else { "ascending" }).color(dim()).small());
         ui.label(
             RichText::new("SCAN is used throughout; KEYS is never issued.")
-                .color(DIM)
+                .color(dim())
                 .small(),
         );
     });
@@ -274,13 +274,13 @@ fn table(app: &mut App, ui: &mut Ui, rows: &[crate::rds::KeyRow]) {
                     }
                 });
                 row.col(|ui| {
-                    ui.label(RichText::new(item.key_type.label()).color(DIM).small());
+                    ui.label(RichText::new(item.key_type.label()).color(dim()).small());
                 });
                 row.col(|ui| {
                     let color = match item.ttl_secs {
-                        -1 => DIM,
-                        secs if secs < 60 => AMBER,
-                        _ => GREEN,
+                        -1 => dim(),
+                        secs if secs < 60 => amber(),
+                        _ => green(),
                     };
                     ui.label(RichText::new(fmt_ttl(item.ttl_secs)).color(color).small());
                 });
@@ -310,26 +310,26 @@ fn table(app: &mut App, ui: &mut Ui, rows: &[crate::rds::KeyRow]) {
 fn inspector(app: &mut App, ui: &mut Ui, detail: Option<crate::rds::KeyDetail>) {
     let Some(detail) = detail else {
         ui.add_space(20.0);
-        ui.label(RichText::new("Select a key to inspect it.").color(DIM));
+        ui.label(RichText::new("Select a key to inspect it.").color(dim()));
         return;
     };
 
     egui::ScrollArea::vertical().id_salt("inspector").show(ui, |ui| {
         ui.label(RichText::new(&detail.key).strong().size(15.0));
         ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new(detail.key_type.label()).color(GREEN));
-            ui.label(RichText::new(format!("db{}", detail.db)).color(DIM));
-            ui.label(RichText::new(format!("encoding {}", detail.encoding)).color(DIM));
+            ui.label(RichText::new(detail.key_type.label()).color(green()));
+            ui.label(RichText::new(format!("db{}", detail.db)).color(dim()));
+            ui.label(RichText::new(format!("encoding {}", detail.encoding)).color(dim()));
             ui.label(
                 RichText::new(if detail.memory_bytes < 0 {
                     "memory n/a".to_string()
                 } else {
                     format!("memory {}", fmt_bytes(detail.memory_bytes as f64))
                 })
-                .color(DIM),
+                .color(dim()),
             );
-            ui.label(RichText::new(format!("ttl {}", fmt_ttl(detail.ttl_secs))).color(DIM));
-            ui.label(RichText::new(format!("size {}", fmt_count(detail.size as f64))).color(DIM));
+            ui.label(RichText::new(format!("ttl {}", fmt_ttl(detail.ttl_secs))).color(dim()));
+            ui.label(RichText::new(format!("size {}", fmt_count(detail.size as f64))).color(dim()));
         });
 
         actions(app, ui, &detail);
@@ -338,7 +338,7 @@ fn inspector(app: &mut App, ui: &mut Ui, detail: Option<crate::rds::KeyDetail>) 
         if detail.truncated {
             ui.label(
                 RichText::new("Large value: only the current page was fetched from Redis.")
-                    .color(AMBER)
+                    .color(amber())
                     .small(),
             );
         }
@@ -374,7 +374,7 @@ fn actions(app: &mut App, ui: &mut Ui, detail: &crate::rds::KeyDetail) {
 
     ui.horizontal_wrapped(|ui| {
         ui.add_enabled_ui(operator, |ui| {
-            ui.label(RichText::new("TTL").color(DIM));
+            ui.label(RichText::new("TTL").color(dim()));
             ui.add(egui::TextEdit::singleline(&mut app.keys_ui.ttl_input).desired_width(70.0));
             if ui.button("Set TTL").clicked()
                 && let Ok(secs) = app.keys_ui.ttl_input.trim().parse::<i64>() {
@@ -409,7 +409,7 @@ fn actions(app: &mut App, ui: &mut Ui, detail: &crate::rds::KeyDetail) {
                     app.send(Cmd::CopyKey { from: key.clone(), to });
                 }
             }
-            if ui.button(RichText::new("Delete").color(RED)).clicked() {
+            if ui.button(RichText::new("Delete").color(red())).clicked() {
                 app.confirm(
                     "Delete key",
                     format!(
@@ -429,7 +429,7 @@ fn actions(app: &mut App, ui: &mut Ui, detail: &crate::rds::KeyDetail) {
         });
     });
     if read_only {
-        ui.label(RichText::new("Connection is read-only; edits are refused.").color(DIM).small());
+        ui.label(RichText::new("Connection is read-only; edits are refused.").color(dim()).small());
     }
 }
 
@@ -452,11 +452,11 @@ fn value(app: &mut App, ui: &mut Ui, detail: &crate::rds::KeyDetail) {
                     offset + chunk.len(),
                     fmt_count(*total_len as f64)
                 ))
-                .color(DIM)
+                .color(dim())
                 .small(),
             );
             if *binary {
-                ui.label(RichText::new("Value contains binary data; shown lossily as UTF-8.").color(AMBER).small());
+                ui.label(RichText::new("Value contains binary data; shown lossily as UTF-8.").color(amber()).small());
             }
             if app.keys_ui.editing {
                 ui.add(
@@ -496,7 +496,7 @@ fn value(app: &mut App, ui: &mut Ui, detail: &crate::rds::KeyDetail) {
                         }
                     });
                     if detail.truncated {
-                        ui.label(RichText::new("Editing is disabled for partially loaded values.").color(DIM).small());
+                        ui.label(RichText::new("Editing is disabled for partially loaded values.").color(dim()).small());
                     }
                 });
             }
@@ -506,7 +506,7 @@ fn value(app: &mut App, ui: &mut Ui, detail: &crate::rds::KeyDetail) {
             section(ui, "Fields");
             egui::Grid::new("pairs").num_columns(2).striped(true).show(ui, |ui| {
                 for (field, val) in items {
-                    ui.label(RichText::new(field).color(GREEN));
+                    ui.label(RichText::new(field).color(green()));
                     ui.label(ellipsize(val, 160));
                     ui.end_row();
                 }
@@ -540,7 +540,7 @@ fn value(app: &mut App, ui: &mut Ui, detail: &crate::rds::KeyDetail) {
             section(ui, "Elements");
             egui::Grid::new("items").num_columns(2).striped(true).show(ui, |ui| {
                 for (offset, item) in items.iter().enumerate() {
-                    ui.label(RichText::new(format!("{}", start + offset as i64)).color(DIM));
+                    ui.label(RichText::new(format!("{}", start + offset as i64)).color(dim()));
                     ui.label(ellipsize(item, 180));
                     ui.end_row();
                 }
@@ -551,9 +551,9 @@ fn value(app: &mut App, ui: &mut Ui, detail: &crate::rds::KeyDetail) {
             section(ui, "Members");
             egui::Grid::new("scored").num_columns(3).striped(true).show(ui, |ui| {
                 for (offset, (member, score)) in items.iter().enumerate() {
-                    ui.label(RichText::new(format!("{}", start + offset as i64)).color(DIM));
+                    ui.label(RichText::new(format!("{}", start + offset as i64)).color(dim()));
                     ui.label(ellipsize(member, 140));
-                    ui.label(RichText::new(format!("{score}")).color(GREEN));
+                    ui.label(RichText::new(format!("{score}")).color(green()));
                     ui.end_row();
                 }
             });
@@ -562,10 +562,10 @@ fn value(app: &mut App, ui: &mut Ui, detail: &crate::rds::KeyDetail) {
         KeyValue::StreamEntries { items } => {
             section(ui, "Entries");
             for (id, fields) in items {
-                ui.label(RichText::new(id).color(GREEN).small());
+                ui.label(RichText::new(id).color(green()).small());
                 egui::Grid::new(format!("stream-{id}")).num_columns(2).show(ui, |ui| {
                     for (field, val) in fields {
-                        ui.label(RichText::new(field).color(DIM));
+                        ui.label(RichText::new(field).color(dim()));
                         ui.label(ellipsize(val, 160));
                         ui.end_row();
                     }
@@ -574,7 +574,7 @@ fn value(app: &mut App, ui: &mut Ui, detail: &crate::rds::KeyDetail) {
             }
         }
         KeyValue::Unsupported(message) => {
-            ui.label(RichText::new(message).color(AMBER));
+            ui.label(RichText::new(message).color(amber()));
         }
     }
 }
@@ -601,7 +601,7 @@ fn cursor_pager(app: &mut App, ui: &mut Ui, key: &str, cursor: u64) {
             } else {
                 format!("cursor {cursor}")
             })
-            .color(DIM)
+            .color(dim())
             .small(),
         );
     });
@@ -615,7 +615,7 @@ fn pager(app: &mut App, ui: &mut Ui, key: &str, has_more: bool) {
                 app.send_read(Cmd::InspectKey { key: key.to_string(), page: app.keys_ui.value_page });
             }
         });
-        ui.label(RichText::new(format!("page {}", app.keys_ui.value_page + 1)).color(DIM).small());
+        ui.label(RichText::new(format!("page {}", app.keys_ui.value_page + 1)).color(dim()).small());
         ui.add_enabled_ui(has_more, |ui| {
             if ui.button("Next").clicked() {
                 app.keys_ui.value_page += 1;

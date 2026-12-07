@@ -136,6 +136,35 @@ impl ServerConfig {
     }
 }
 
+/// UI colour theme. `System` follows the Windows light/dark setting.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ThemeChoice {
+    #[default]
+    Dark,
+    Light,
+    System,
+}
+
+impl ThemeChoice {
+    pub const ALL: [ThemeChoice; 3] = [ThemeChoice::Dark, ThemeChoice::Light, ThemeChoice::System];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            ThemeChoice::Dark => "Dark",
+            ThemeChoice::Light => "Light",
+            ThemeChoice::System => "Follow Windows",
+        }
+    }
+
+    pub fn preference(self) -> egui::ThemePreference {
+        match self {
+            ThemeChoice::Dark => egui::ThemePreference::Dark,
+            ThemeChoice::Light => egui::ThemePreference::Light,
+            ThemeChoice::System => egui::ThemePreference::System,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct AppConfig {
     pub servers: Vec<ServerConfig>,
@@ -144,6 +173,8 @@ pub struct AppConfig {
     pub history_points: usize,
     #[serde(default)]
     pub host_metrics: bool,
+    #[serde(default)]
+    pub theme: ThemeChoice,
 }
 
 impl Default for AppConfig {
@@ -153,6 +184,7 @@ impl Default for AppConfig {
             role: Role::SuperAdmin,
             history_points: 20_000,
             host_metrics: true,
+            theme: ThemeChoice::Dark,
         }
     }
 }

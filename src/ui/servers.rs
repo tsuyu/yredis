@@ -1,6 +1,6 @@
 //! Server connection manager (spec section 3): the left panel and the editor.
 
-use super::{dot, AMBER, DIM, GREEN, RED};
+use super::{dot, amber, dim, green, red};
 use crate::app::App;
 use crate::config::{AuthMethod, ServerConfig};
 use crate::rds::{Cmd, ConnState};
@@ -30,7 +30,7 @@ pub fn side_panel(app: &mut App, ctx: &egui::Context) {
                         }
                     });
                     if !may_manage {
-                        ui.label(RichText::new("Super Admin only").color(DIM).small());
+                        ui.label(RichText::new("Super Admin only").color(dim()).small());
                     }
                 });
             });
@@ -53,18 +53,14 @@ pub fn side_panel(app: &mut App, ctx: &egui::Context) {
                     .unwrap_or((ConnState::Disconnected, None, "-".into(), 0));
 
                 let color = match &conn {
-                    ConnState::Connected => GREEN,
-                    ConnState::Connecting => AMBER,
-                    ConnState::Failed(_) => RED,
-                    ConnState::Disconnected => DIM,
+                    ConnState::Connected => green(),
+                    ConnState::Connecting => amber(),
+                    ConnState::Failed(_) => red(),
+                    ConnState::Disconnected => dim(),
                 };
                 let selected = app.selected == Some(index);
                 let response = egui::Frame::group(ui.style())
-                    .fill(if selected {
-                        egui::Color32::from_rgb(34, 38, 46)
-                    } else {
-                        egui::Color32::from_rgb(24, 27, 32)
-                    })
+                    .fill(super::card_fill(selected))
                     .corner_radius(6.0)
                     .inner_margin(6.0)
                     .show(ui, |ui| {
@@ -73,14 +69,14 @@ pub fn side_panel(app: &mut App, ctx: &egui::Context) {
                             dot(ui, color);
                             ui.label(RichText::new(&handle.cfg.name).strong());
                             if handle.cfg.tls {
-                                ui.label(RichText::new("TLS").color(GREEN).small());
+                                ui.label(RichText::new("TLS").color(green()).small());
                             }
                             if handle.cfg.read_only {
-                                ui.label(RichText::new("RO").color(AMBER).small())
+                                ui.label(RichText::new("RO").color(amber()).small())
                                     .on_hover_text("Read-only: write commands are refused");
                             }
                         });
-                        ui.label(RichText::new(handle.cfg.endpoint()).color(DIM).small());
+                        ui.label(RichText::new(handle.cfg.endpoint()).color(dim()).small());
                         ui.label(
                             RichText::new(match &conn {
                                 ConnState::Connected => format!(
@@ -89,7 +85,7 @@ pub fn side_panel(app: &mut App, ctx: &egui::Context) {
                                 ),
                                 other => other.label(),
                             })
-                            .color(if matches!(conn, ConnState::Failed(_)) { RED } else { DIM })
+                            .color(if matches!(conn, ConnState::Failed(_)) { red() } else { dim() })
                             .small(),
                         );
                     })
@@ -157,7 +153,7 @@ fn actions(app: &mut App, ui: &mut egui::Ui) {
 
     ui.add_space(4.0);
     ui.horizontal(|ui| {
-        ui.label(RichText::new("Database").color(DIM));
+        ui.label(RichText::new("Database").color(dim()));
         let mut db = current_db;
         let current_keys = databases
             .iter()
@@ -190,7 +186,7 @@ fn actions(app: &mut App, ui: &mut egui::Ui) {
                     databases.len()
                 ),
             })
-            .color(DIM)
+            .color(dim())
             .small(),
         );
     }
@@ -199,7 +195,7 @@ fn actions(app: &mut App, ui: &mut egui::Ui) {
     let mut refresh_ms = app.cfg.servers[index].refresh_ms;
     let mut read_only = app.cfg.servers[index].read_only;
     ui.horizontal(|ui| {
-        ui.label(RichText::new("Refresh").color(DIM));
+        ui.label(RichText::new("Refresh").color(dim()));
         if ui
             .add(egui::DragValue::new(&mut refresh_ms).range(200..=60_000).suffix(" ms"))
             .changed()
@@ -227,7 +223,7 @@ fn actions(app: &mut App, ui: &mut egui::Ui) {
         ui.add_space(4.0);
         ui.horizontal(|ui| {
             ui.spinner();
-            ui.label(RichText::new(busy).color(AMBER).small());
+            ui.label(RichText::new(busy).color(amber()).small());
             if ui.small_button("Cancel").clicked()
                 && let Some(handle) = app.servers.get(index) {
                     handle.cancel();
@@ -235,11 +231,11 @@ fn actions(app: &mut App, ui: &mut egui::Ui) {
         });
     }
     if let Some(at) = last_poll {
-        ui.label(RichText::new(format!("Updated {}", ago(at))).color(DIM).small());
+        ui.label(RichText::new(format!("Updated {}", ago(at))).color(dim()).small());
     }
 
     ui.add_space(8.0);
-    ui.label(RichText::new("Destructive").color(RED).small());
+    ui.label(RichText::new("Destructive").color(red()).small());
     let admin = app.role().can_admin();
     ui.add_enabled_ui(connected && admin && !read_only, |ui| {
         ui.horizontal_wrapped(|ui| {
@@ -268,9 +264,9 @@ fn actions(app: &mut App, ui: &mut egui::Ui) {
         });
     });
     if read_only {
-        ui.label(RichText::new("Connection is read-only.").color(DIM).small());
+        ui.label(RichText::new("Connection is read-only.").color(dim()).small());
     } else if !admin {
-        ui.label(RichText::new("Requires Admin role.").color(DIM).small());
+        ui.label(RichText::new("Requires Admin role.").color(dim()).small());
     }
 
     ui.add_space(8.0);
@@ -280,7 +276,7 @@ fn actions(app: &mut App, ui: &mut egui::Ui) {
                 && let Some(cfg) = app.cfg.servers.get(index).cloned() {
                     app.editor = Some((Some(index), cfg, String::new()));
                 }
-            if ui.button(RichText::new("Remove").color(RED)).clicked() {
+            if ui.button(RichText::new("Remove").color(red())).clicked() {
                 app.remove_server(index);
             }
         });
@@ -341,7 +337,7 @@ pub fn editor_window(app: &mut App, ctx: &egui::Context) {
                             } else {
                                 "Stored in the Windows Credential Manager"
                             })
-                            .color(DIM)
+                            .color(dim())
                             .small(),
                         );
                     });
@@ -358,7 +354,7 @@ pub fn editor_window(app: &mut App, ctx: &egui::Context) {
                                 RichText::new(
                                     "Certificate validation is off: the connection can be intercepted.",
                                 )
-                                .color(RED)
+                                .color(red())
                                 .small(),
                             );
                         }
@@ -370,7 +366,7 @@ pub fn editor_window(app: &mut App, ctx: &egui::Context) {
                 ui.vertical(|ui| {
                     ui.checkbox(&mut cfg.read_only, "Read-only connection");
                     ui.label(
-                        RichText::new("Recommended for production instances.").color(DIM).small(),
+                        RichText::new("Recommended for production instances.").color(dim()).small(),
                     );
                 });
                 ui.end_row();
@@ -384,7 +380,7 @@ pub fn editor_window(app: &mut App, ctx: &egui::Context) {
                     ui.add(egui::DragValue::new(&mut cfg.scan_count).range(10..=10_000));
                     ui.label(
                         RichText::new("Keys per SCAN call. Higher finishes sooner but holds Redis longer per call.")
-                            .color(DIM)
+                            .color(dim())
                             .small(),
                     );
                 });

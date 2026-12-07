@@ -1,6 +1,6 @@
 //! "Why is Redis slow?" panel (spec sections 17, 24, 26).
 
-use super::{require_connection, section, AMBER, DIM, GREEN, RED};
+use super::{require_connection, section, amber, dim, green, red};
 use crate::advisor::{analyze, top_areas, Investigate, Severity};
 use crate::app::App;
 use crate::rds::Cmd;
@@ -29,7 +29,7 @@ pub fn view(app: &mut App, ui: &mut Ui) {
             "Each line states what was measured. Recommendations are suggestions to investigate, \
              not guaranteed improvements - nothing here is applied automatically.",
         )
-        .color(DIM)
+        .color(dim())
         .small(),
     );
     ui.add_space(8.0);
@@ -49,7 +49,7 @@ pub fn view(app: &mut App, ui: &mut Ui) {
     let ranked = top_areas(&findings);
     ui.add_space(10.0);
     if ranked.is_empty() {
-        ui.label(RichText::new("No conditions above the configured thresholds.").color(GREEN));
+        ui.label(RichText::new("No conditions above the configured thresholds.").color(green()));
     } else {
         ui.label(RichText::new("Top areas to investigate").strong());
         for (index, finding) in ranked.iter().enumerate() {
@@ -78,12 +78,12 @@ pub fn view(app: &mut App, ui: &mut Ui) {
                             fmt_ms(now.min),
                             fmt_ms(now.max)
                         ))
-                        .color(DIM)
+                        .color(dim())
                         .small(),
                     );
                     ui.label(
                         RichText::new("Observed values from this tool's samples, not a claim about cause.")
-                            .color(DIM)
+                            .color(dim())
                             .small(),
                     );
                 });
@@ -110,7 +110,7 @@ pub fn view(app: &mut App, ui: &mut Ui) {
                     ui.label(RichText::new(&finding.headline).color(color));
                 });
                 for line in &finding.evidence {
-                    ui.label(RichText::new(format!("- {line}")).color(DIM).small());
+                    ui.label(RichText::new(format!("- {line}")).color(dim()).small());
                 }
                 if !finding.recommendation.is_empty() {
                     ui.label(RichText::new(&finding.recommendation).italics());
@@ -146,7 +146,7 @@ pub fn view(app: &mut App, ui: &mut Ui) {
             run_ttl = true;
         }
         if has_memory && has_ttl {
-            ui.label(RichText::new("Keyspace samples are available; re-run them from their tabs to refresh.").color(DIM).small());
+            ui.label(RichText::new("Keyspace samples are available; re-run them from their tabs to refresh.").color(dim()).small());
         }
     });
 
@@ -171,9 +171,9 @@ pub fn view(app: &mut App, ui: &mut Ui) {
 
 fn severity_color(severity: Severity) -> egui::Color32 {
     match severity {
-        Severity::Critical => RED,
-        Severity::Warn => AMBER,
-        Severity::Info => DIM,
-        Severity::Ok => GREEN,
+        Severity::Critical => red(),
+        Severity::Warn => amber(),
+        Severity::Info => dim(),
+        Severity::Ok => green(),
     }
 }

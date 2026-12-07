@@ -162,6 +162,8 @@ impl App {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
         style(&cc.egui_ctx);
         let cfg = AppConfig::load();
+        cc.egui_ctx.set_theme(cfg.theme.preference());
+        crate::ui::sync_theme(&cc.egui_ctx);
         let servers = cfg
             .servers
             .iter()
@@ -366,6 +368,7 @@ impl App {
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.pump();
+        crate::ui::sync_theme(ctx);
 
         crate::ui::servers::side_panel(self, ctx);
         crate::ui::top_bar(self, ctx);
@@ -394,12 +397,22 @@ impl eframe::App for App {
     }
 }
 
+/// Installs spacing for both themes and the panel colours of each. Which one is
+/// shown follows `AppConfig::theme` (see `ThemeChoice::preference`).
 fn style(ctx: &egui::Context) {
-    let mut style = (*ctx.style()).clone();
-    style.spacing.item_spacing = egui::vec2(8.0, 6.0);
-    style.spacing.button_padding = egui::vec2(8.0, 4.0);
-    style.visuals.panel_fill = egui::Color32::from_rgb(18, 20, 24);
-    style.visuals.window_fill = egui::Color32::from_rgb(24, 27, 32);
-    style.visuals.extreme_bg_color = egui::Color32::from_rgb(13, 15, 18);
-    ctx.set_style(style);
+    use egui::{Color32, Theme};
+    ctx.all_styles_mut(|style| {
+        style.spacing.item_spacing = egui::vec2(8.0, 6.0);
+        style.spacing.button_padding = egui::vec2(8.0, 4.0);
+    });
+    ctx.style_mut_of(Theme::Dark, |style| {
+        style.visuals.panel_fill = Color32::from_rgb(18, 20, 24);
+        style.visuals.window_fill = Color32::from_rgb(24, 27, 32);
+        style.visuals.extreme_bg_color = Color32::from_rgb(13, 15, 18);
+    });
+    ctx.style_mut_of(Theme::Light, |style| {
+        style.visuals.panel_fill = Color32::from_rgb(244, 245, 247);
+        style.visuals.window_fill = Color32::from_rgb(252, 252, 253);
+        style.visuals.extreme_bg_color = Color32::WHITE;
+    });
 }

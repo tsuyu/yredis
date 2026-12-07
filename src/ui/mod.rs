@@ -13,11 +13,65 @@ use crate::app::{App, Tab};
 use crate::metrics::TimeRange;
 use crate::rds::{NoticeLevel, ServerState};
 use egui::{Color32, RichText, Ui};
+use std::sync::atomic::{AtomicBool, Ordering};
 
-pub const GREEN: Color32 = Color32::from_rgb(80, 200, 120);
-pub const AMBER: Color32 = Color32::from_rgb(230, 170, 60);
-pub const RED: Color32 = Color32::from_rgb(224, 90, 80);
-pub const DIM: Color32 = Color32::from_rgb(150, 155, 165);
+// ------------------------------------------------------------- palette
+//
+// Semantic colours depend on the active theme. Some helpers (health(),
+// severity_color()) have no `Ui` at hand, so the frame loop mirrors the theme
+// into this flag once per frame via `sync_theme`.
+
+static DARK: AtomicBool = AtomicBool::new(true);
+
+/// Records whether the dark theme is active. Call at the start of every frame.
+pub fn sync_theme(ctx: &egui::Context) {
+    DARK.store(ctx.style().visuals.dark_mode, Ordering::Relaxed);
+}
+
+fn pick(dark: Color32, light: Color32) -> Color32 {
+    if DARK.load(Ordering::Relaxed) { dark } else { light }
+}
+
+pub fn green() -> Color32 {
+    pick(Color32::from_rgb(80, 200, 120), Color32::from_rgb(22, 128, 60))
+}
+
+pub fn amber() -> Color32 {
+    pick(Color32::from_rgb(230, 170, 60), Color32::from_rgb(166, 98, 0))
+}
+
+pub fn red() -> Color32 {
+    pick(Color32::from_rgb(224, 90, 80), Color32::from_rgb(192, 40, 40))
+}
+
+pub fn dim() -> Color32 {
+    pick(Color32::from_rgb(150, 155, 165), Color32::from_rgb(96, 102, 112))
+}
+
+/// Background of metric tiles.
+pub fn tile_fill() -> Color32 {
+    pick(Color32::from_rgb(26, 29, 35), Color32::WHITE)
+}
+
+/// Background of a server card in the side panel.
+pub fn card_fill(selected: bool) -> Color32 {
+    match (DARK.load(Ordering::Relaxed), selected) {
+        (true, true) => Color32::from_rgb(34, 38, 46),
+        (true, false) => Color32::from_rgb(24, 27, 32),
+        (false, true) => Color32::from_rgb(220, 229, 242),
+        (false, false) => Color32::WHITE,
+    }
+}
+
+/// Background of warning banners.
+pub fn warn_fill() -> Color32 {
+    pick(Color32::from_rgb(48, 40, 22), Color32::from_rgb(253, 243, 220))
+}
+
+/// Background of danger / risk banners.
+pub fn danger_fill() -> Color32 {
+    pick(Color32::from_rgb(48, 28, 26), Color32::from_rgb(253, 228, 226))
+}
 
 pub fn top_bar(app: &mut App, ctx: &egui::Context) {
     egui::TopBottomPanel::top("tabs").show(ctx, |ui| {
@@ -32,7 +86,7 @@ pub fn top_bar(app: &mut App, ctx: &egui::Context) {
                 if ui.button("Settings").clicked() {
                     app.show_settings = true;
                 }
-                ui.label(RichText::new(format!("Role: {}", app.role().label())).color(DIM));
+                ui.label(RichText::new(format!("Role: {}", app.role().label())).color(dim()));
             });
         });
         ui.add_space(2.0);
@@ -45,7 +99,7 @@ pub fn central(app: &mut App, ctx: &egui::Context) {
             ui.vertical_centered(|ui| {
                 ui.add_space(80.0);
                 ui.heading("No Redis server configured");
-                ui.label(RichText::new("Add a connection to begin.").color(DIM));
+                ui.label(RichText::new("Add a connection to begin.").color(dim()));
                 ui.add_space(10.0);
                 if app.role().can_manage_servers() {
                     if ui.button("Add server").clicked() {
@@ -61,7 +115,7 @@ pub fn central(app: &mut App, ctx: &egui::Context) {
                             "Role {} may not manage server connections. Switch to Super Admin under Settings.",
                             app.role().label()
                         ))
-                        .color(AMBER),
+                        .color(amber()),
                     );
                     if ui.button("Open settings").clicked() {
                         app.show_settings = true;
@@ -103,11 +157,11 @@ pub fn toasts(app: &mut App, ctx: &egui::Context) {
                 ui.set_max_width(460.0);
                 for notice in recent.iter().rev() {
                     let color = match notice.level {
-                        NoticeLevel::Info => GREEN,
-                        NoticeLevel::Error => RED,
+                        NoticeLevel::Info => green(),
+                        NoticeLevel::Error => red(),
                     };
                     ui.horizontal_wrapped(|ui| {
-                        ui.label(RichText::new(notice.at.format("%H:%M:%S").to_string()).color(DIM).small());
+                        ui.label(RichText::new(notice.at.format("%H:%M:%S").to_string()).color(dim()).small());
                         ui.label(RichText::new(&notice.message).color(color));
                     });
                 }
@@ -127,14 +181,14 @@ pub fn confirm_dialog(app: &mut App, ctx: &egui::Context) {
 
     egui::Modal::new(egui::Id::new("confirm-modal")).show(ctx, |ui| {
         ui.set_max_width(520.0);
-        ui.heading(RichText::new(&confirm.title).color(RED));
+        ui.heading(RichText::new(&confirm.title).color(red()));
         ui.add_space(6.0);
         ui.label(&confirm.body);
         ui.add_space(8.0);
 
         let mut armed = true;
         if let Some(phrase) = &confirm.phrase {
-            ui.label(RichText::new(format!("Type {phrase} to confirm:")).color(AMBER));
+            ui.label(RichText::new(format!("Type {phrase} to confirm:")).color(amber()));
             ui.text_edit_singleline(&mut confirm.typed);
             armed = confirm.typed.trim() == phrase;
         }
@@ -145,7 +199,7 @@ pub fn confirm_dialog(app: &mut App, ctx: &egui::Context) {
                 close = true;
             }
             ui.add_enabled_ui(armed, |ui| {
-                if ui.button(RichText::new("Confirm").color(RED)).clicked() {
+                if ui.button(RichText::new("Confirm").color(red())).clicked() {
                     execute = true;
                     close = true;
                 }
@@ -180,7 +234,7 @@ pub fn settings_window(app: &mut App, ctx: &egui::Context) {
                     "Local guard rail: limits which actions this installation may perform and is \
                      recorded in the audit log.",
                 )
-                .color(DIM)
+                .color(dim())
                 .small(),
             );
             let mut role = app.cfg.role;
@@ -199,6 +253,22 @@ pub fn settings_window(app: &mut App, ctx: &egui::Context) {
                 app.cfg.role = role;
                 app.save();
                 app.reload_audit();
+            }
+
+            ui.separator();
+            ui.label(RichText::new("Theme").strong());
+            let mut theme = app.cfg.theme;
+            egui::ComboBox::from_id_salt("theme")
+                .selected_text(theme.label())
+                .show_ui(ui, |ui| {
+                    for option in crate::config::ThemeChoice::ALL {
+                        ui.selectable_value(&mut theme, option, option.label());
+                    }
+                });
+            if theme != app.cfg.theme {
+                app.cfg.theme = theme;
+                ctx.set_theme(theme.preference());
+                app.save();
             }
 
             ui.separator();
@@ -232,11 +302,11 @@ pub fn settings_window(app: &mut App, ctx: &egui::Context) {
 
             ui.separator();
             ui.label(RichText::new("Storage").strong());
-            ui.label(RichText::new(format!("Config: {}", crate::config::config_path().display())).color(DIM).small());
-            ui.label(RichText::new(format!("Audit log: {}", crate::audit::log_path().display())).color(DIM).small());
+            ui.label(RichText::new(format!("Config: {}", crate::config::config_path().display())).color(dim()).small());
+            ui.label(RichText::new(format!("Audit log: {}", crate::audit::log_path().display())).color(dim()).small());
             ui.label(
                 RichText::new("Redis passwords are stored in the Windows Credential Manager, never in config.json.")
-                    .color(DIM)
+                    .color(dim())
                     .small(),
             );
         });
@@ -253,23 +323,23 @@ pub fn dot(ui: &mut Ui, color: Color32) {
 /// Compact metric tile used across the dashboard.
 pub fn metric(ui: &mut Ui, label: &str, value: String, sub: Option<String>, color: Color32) {
     egui::Frame::group(ui.style())
-        .fill(Color32::from_rgb(26, 29, 35))
+        .fill(tile_fill())
         .corner_radius(6.0)
         .inner_margin(8.0)
         .show(ui, |ui| {
             ui.set_min_width(150.0);
             ui.vertical(|ui| {
-                ui.label(RichText::new(label).color(DIM).small());
+                ui.label(RichText::new(label).color(dim()).small());
                 ui.label(RichText::new(value).color(color).size(19.0).strong());
                 if let Some(sub) = sub {
-                    ui.label(RichText::new(sub).color(DIM).small());
+                    ui.label(RichText::new(sub).color(dim()).small());
                 }
             });
         });
 }
 
 pub fn kv(ui: &mut Ui, key: &str, value: impl Into<String>) {
-    ui.label(RichText::new(key).color(DIM));
+    ui.label(RichText::new(key).color(dim()));
     ui.label(value.into());
     ui.end_row();
 }
@@ -282,18 +352,18 @@ pub fn section(ui: &mut Ui, title: &str) {
 
 pub fn severity_color(ratio: f64, warn: f64, critical: f64) -> Color32 {
     if ratio >= critical {
-        RED
+        red()
     } else if ratio >= warn {
-        AMBER
+        amber()
     } else {
-        GREEN
+        green()
     }
 }
 
 /// Time-range selector shared by the chart views.
 pub fn range_picker(app: &mut App, ui: &mut Ui) {
     ui.horizontal(|ui| {
-        ui.label(RichText::new("Range").color(DIM));
+        ui.label(RichText::new("Range").color(dim()));
         for range in TimeRange::ALL {
             if ui.selectable_label(app.range == range, range.label()).clicked() {
                 app.range = range;
@@ -361,17 +431,17 @@ pub fn unsupported_banner(
 ) -> bool {
     let Some(reason) = unsupported.get(command) else { return false };
     egui::Frame::group(ui.style())
-        .fill(Color32::from_rgb(48, 40, 22))
+        .fill(warn_fill())
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.label(RichText::new(format!("{command} is not available on this server")).color(AMBER).strong());
-            ui.label(RichText::new(reason).color(DIM).small());
+            ui.label(RichText::new(format!("{command} is not available on this server")).color(amber()).strong());
+            ui.label(RichText::new(reason).color(dim()).small());
             ui.label(consequence);
             ui.label(
                 RichText::new(
                     "Managed Redis services (ElastiCache, Azure Cache, Upstash and similar) and                      hosts using rename-command routinely remove these administrative commands.                      Reconnect to retry.",
                 )
-                .color(DIM)
+                .color(dim())
                 .small(),
             );
         });
@@ -388,8 +458,8 @@ pub fn require_connection(app: &App, ui: &mut Ui) -> bool {
     if !connected {
         ui.add_space(40.0);
         ui.vertical_centered(|ui| {
-            ui.label(RichText::new("Not connected").color(AMBER).size(16.0));
-            ui.label(RichText::new("Use Connect in the server panel.").color(DIM));
+            ui.label(RichText::new("Not connected").color(amber()).size(16.0));
+            ui.label(RichText::new("Use Connect in the server panel.").color(dim()));
         });
     }
     connected

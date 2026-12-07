@@ -1,7 +1,7 @@
 //! Slowlog, command stats, clients, pub/sub and streams
 //! (spec sections 9 through 13).
 
-use super::{metric, require_connection, section, AMBER, DIM, GREEN, RED};
+use super::{metric, require_connection, section, amber, dim, green, red};
 use crate::app::App;
 use crate::rds::Cmd;
 use crate::util::{ellipsize, fmt_bytes, fmt_count, fmt_duration, fmt_ms, fmt_percent, fmt_rate, fmt_unix};
@@ -32,7 +32,7 @@ pub fn slowlog_view(app: &mut App, ui: &mut Ui) {
     }
 
     ui.horizontal_wrapped(|ui| {
-        ui.label(RichText::new("Threshold").color(DIM));
+        ui.label(RichText::new("Threshold").color(dim()));
         for value in [1.0, 10.0, 100.0] {
             if ui.selectable_label((app.slow_threshold_ms - value).abs() < f64::EPSILON, format!("{value:.0} ms")).clicked() {
                 app.slow_threshold_ms = value;
@@ -60,7 +60,7 @@ pub fn slowlog_view(app: &mut App, ui: &mut Ui) {
             info.text("slowlog_log_slower_than"),
             info.text("slowlog_max_len")
         ))
-        .color(DIM)
+        .color(dim())
         .small(),
     );
 
@@ -84,7 +84,7 @@ pub fn slowlog_view(app: &mut App, ui: &mut Ui) {
         ui.end_row();
         for (command, (count, worst)) in ranked.iter().take(12) {
             ui.label(*command);
-            ui.label(RichText::new(fmt_ms(*worst)).color(if *worst >= app.slow_threshold_ms * 10.0 { RED } else { AMBER }));
+            ui.label(RichText::new(fmt_ms(*worst)).color(if *worst >= app.slow_threshold_ms * 10.0 { red() } else { amber() }));
             ui.label(fmt_count(*count as f64));
             ui.end_row();
         }
@@ -116,11 +116,11 @@ pub fn slowlog_view(app: &mut App, ui: &mut Ui) {
                         .on_hover_text(format!("slowlog entry id {}", entry.id));
                 });
                 row.col(|ui| {
-                    let color = if entry.duration_ms() >= app.slow_threshold_ms * 10.0 { RED } else { AMBER };
+                    let color = if entry.duration_ms() >= app.slow_threshold_ms * 10.0 { red() } else { amber() };
                     ui.label(RichText::new(fmt_ms(entry.duration_ms())).color(color));
                 });
                 row.col(|ui| {
-                    ui.label(RichText::new(&entry.command).color(GREEN));
+                    ui.label(RichText::new(&entry.command).color(green()));
                 });
                 row.col(|ui| {
                     ui.label(RichText::new(ellipsize(&entry.args, 90)).small()).on_hover_text(&entry.args);
@@ -131,7 +131,7 @@ pub fn slowlog_view(app: &mut App, ui: &mut Ui) {
                     } else {
                         format!("{} ({})", entry.client_addr, entry.client_name)
                     };
-                    ui.label(RichText::new(ellipsize(&who, 30)).color(DIM).small());
+                    ui.label(RichText::new(ellipsize(&who, 30)).color(dim()).small());
                 });
             });
         });
@@ -150,17 +150,17 @@ pub fn commands_view(app: &mut App, ui: &mut Ui) {
     };
 
     ui.horizontal_wrapped(|ui| {
-        metric(ui, "Commands/sec", fmt_rate(ops), Some(format!("{} total", fmt_count(info.num("total_commands_processed").unwrap_or(0.0)))), GREEN);
-        metric(ui, "Errors", fmt_count(info.num("total_error_replies").unwrap_or(0.0)), Some(format!("{} rejected", fmt_count(info.num("rejected_connections").unwrap_or(0.0)))), if info.num("total_error_replies").unwrap_or(0.0) > 0.0 { AMBER } else { GREEN });
-        metric(ui, "Keyspace notifications", info.text("notify_keyspace_events").to_string(), None, DIM);
-        metric(ui, "Distinct commands", fmt_count(info.commandstats.len() as f64), Some("from INFO commandstats".into()), DIM);
+        metric(ui, "Commands/sec", fmt_rate(ops), Some(format!("{} total", fmt_count(info.num("total_commands_processed").unwrap_or(0.0)))), green());
+        metric(ui, "Errors", fmt_count(info.num("total_error_replies").unwrap_or(0.0)), Some(format!("{} rejected", fmt_count(info.num("rejected_connections").unwrap_or(0.0)))), if info.num("total_error_replies").unwrap_or(0.0) > 0.0 { amber() } else { green() });
+        metric(ui, "Keyspace notifications", info.text("notify_keyspace_events").to_string(), None, dim());
+        metric(ui, "Distinct commands", fmt_count(info.commandstats.len() as f64), Some("from INFO commandstats".into()), dim());
     });
     ui.label(
         RichText::new(
             "Rates come from INFO commandstats deltas. MONITOR is intentionally not used: it \
              streams every command and adds load to the server.",
         )
-        .color(DIM)
+        .color(dim())
         .small(),
     );
 
@@ -188,7 +188,7 @@ pub fn commands_view(app: &mut App, ui: &mut Ui) {
             body.rows(18.0, info.commandstats.len(), |mut row| {
                 let stat = &info.commandstats[row.index()];
                 row.col(|ui| {
-                    ui.label(RichText::new(&stat.command).color(GREEN));
+                    ui.label(RichText::new(&stat.command).color(green()));
                 });
                 row.col(|ui| {
                     ui.label(fmt_rate(stat.rate));
@@ -197,15 +197,15 @@ pub fn commands_view(app: &mut App, ui: &mut Ui) {
                     ui.label(fmt_count(stat.calls as f64));
                 });
                 row.col(|ui| {
-                    ui.label(RichText::new(fmt_ms(stat.usec as f64 / 1000.0)).color(DIM));
+                    ui.label(RichText::new(fmt_ms(stat.usec as f64 / 1000.0)).color(dim()));
                 });
                 row.col(|ui| {
                     let ms = stat.usec_per_call / 1000.0;
-                    ui.label(RichText::new(fmt_ms(ms)).color(if ms >= app.slow_threshold_ms { AMBER } else { DIM }));
+                    ui.label(RichText::new(fmt_ms(ms)).color(if ms >= app.slow_threshold_ms { amber() } else { dim() }));
                 });
                 row.col(|ui| {
                     let errors = stat.failed + stat.rejected;
-                    ui.label(RichText::new(fmt_count(errors as f64)).color(if errors > 0 { AMBER } else { DIM }));
+                    ui.label(RichText::new(fmt_count(errors as f64)).color(if errors > 0 { amber() } else { dim() }));
                 });
                 row.col(|ui| {
                     ui.add(egui::ProgressBar::new(stat.share as f32).text(fmt_percent(stat.share)).desired_height(12.0));
@@ -233,9 +233,9 @@ pub fn clients_view(app: &mut App, ui: &mut Ui) {
         "Per-connection detail is unavailable. The connection counts below still come from INFO.",
     ) {
         ui.horizontal_wrapped(|ui| {
-            metric(ui, "Connected", info.text("connected_clients").to_string(), Some(format!("maxclients {}", info.text("maxclients"))), GREEN);
-            metric(ui, "Blocked", info.text("blocked_clients").to_string(), None, DIM);
-            metric(ui, "Total connections", fmt_count(info.num("total_connections_received").unwrap_or(0.0)), Some(format!("{} rejected", fmt_count(info.num("rejected_connections").unwrap_or(0.0)))), DIM);
+            metric(ui, "Connected", info.text("connected_clients").to_string(), Some(format!("maxclients {}", info.text("maxclients"))), green());
+            metric(ui, "Blocked", info.text("blocked_clients").to_string(), None, dim());
+            metric(ui, "Total connections", fmt_count(info.num("total_connections_received").unwrap_or(0.0)), Some(format!("{} rejected", fmt_count(info.num("rejected_connections").unwrap_or(0.0)))), dim());
         });
         return;
     }
@@ -246,18 +246,18 @@ pub fn clients_view(app: &mut App, ui: &mut Ui) {
     let fat_count = clients.iter().filter(|c| c.output_buffer >= buffer_threshold).count();
 
     ui.horizontal_wrapped(|ui| {
-        metric(ui, "Connected", fmt_count(clients.len() as f64), Some(format!("maxclients {}", info.text("maxclients"))), GREEN);
-        metric(ui, "Blocked", info.text("blocked_clients").to_string(), Some("waiting in BLPOP/XREAD/WAIT".into()), if info.num("blocked_clients").unwrap_or(0.0) > 0.0 { AMBER } else { GREEN });
-        metric(ui, "Idle over threshold", fmt_count(idle_count as f64), Some(format!("idle > {}", fmt_duration(idle_threshold))), if idle_count > 10 { AMBER } else { DIM });
-        metric(ui, "Large output buffers", fmt_count(fat_count as f64), Some(format!("over {}", fmt_bytes(buffer_threshold as f64))), if fat_count > 0 { AMBER } else { DIM });
-        metric(ui, "Total connections", fmt_count(info.num("total_connections_received").unwrap_or(0.0)), Some(format!("{} rejected", fmt_count(info.num("rejected_connections").unwrap_or(0.0)))), DIM);
+        metric(ui, "Connected", fmt_count(clients.len() as f64), Some(format!("maxclients {}", info.text("maxclients"))), green());
+        metric(ui, "Blocked", info.text("blocked_clients").to_string(), Some("waiting in BLPOP/XREAD/WAIT".into()), if info.num("blocked_clients").unwrap_or(0.0) > 0.0 { amber() } else { green() });
+        metric(ui, "Idle over threshold", fmt_count(idle_count as f64), Some(format!("idle > {}", fmt_duration(idle_threshold))), if idle_count > 10 { amber() } else { dim() });
+        metric(ui, "Large output buffers", fmt_count(fat_count as f64), Some(format!("over {}", fmt_bytes(buffer_threshold as f64))), if fat_count > 0 { amber() } else { dim() });
+        metric(ui, "Total connections", fmt_count(info.num("total_connections_received").unwrap_or(0.0)), Some(format!("{} rejected", fmt_count(info.num("rejected_connections").unwrap_or(0.0)))), dim());
     });
 
     ui.horizontal(|ui| {
         if ui.button("Refresh").clicked() {
             app.send_read(Cmd::LoadClients);
         }
-        ui.label(RichText::new("CLIENT LIST is polled every few seconds.").color(DIM).small());
+        ui.label(RichText::new("CLIENT LIST is polled every few seconds.").color(dim()).small());
     });
 
     section(ui, "Connected clients");
@@ -289,7 +289,7 @@ pub fn clients_view(app: &mut App, ui: &mut Ui) {
             body.rows(18.0, sorted.len(), |mut row| {
                 let client = &sorted[row.index()];
                 row.col(|ui| {
-                    ui.label(RichText::new(client.id.to_string()).color(DIM).small());
+                    ui.label(RichText::new(client.id.to_string()).color(dim()).small());
                 });
                 row.col(|ui| {
                     ui.label(RichText::new(&client.addr).small()).on_hover_text(format!(
@@ -314,23 +314,23 @@ MULTI queue {}",
                     ui.label(RichText::new(fmt_duration(client.age_secs)).small());
                 });
                 row.col(|ui| {
-                    let color = if client.idle_secs >= idle_threshold { AMBER } else { DIM };
+                    let color = if client.idle_secs >= idle_threshold { amber() } else { dim() };
                     ui.label(RichText::new(fmt_duration(client.idle_secs)).color(color).small());
                 });
                 row.col(|ui| {
                     ui.label(RichText::new(fmt_bytes(client.input_buffer as f64)).small());
                 });
                 row.col(|ui| {
-                    let color = if client.output_buffer >= buffer_threshold { RED } else { DIM };
+                    let color = if client.output_buffer >= buffer_threshold { red() } else { dim() };
                     ui.label(RichText::new(fmt_bytes(client.output_buffer as f64)).color(color).small());
                 });
                 row.col(|ui| {
-                    ui.label(RichText::new(&client.flags).color(DIM).small()).on_hover_text(
+                    ui.label(RichText::new(&client.flags).color(dim()).small()).on_hover_text(
                         "N normal, M master, S replica, O monitor, x in MULTI, b blocked",
                     );
                 });
                 row.col(|ui| {
-                    ui.label(RichText::new(&client.cmd).color(GREEN).small());
+                    ui.label(RichText::new(&client.cmd).color(green()).small());
                 });
             });
         });
@@ -358,10 +358,10 @@ pub fn pubsub_view(app: &mut App, ui: &mut Ui) {
     }
 
     ui.horizontal_wrapped(|ui| {
-        metric(ui, "Channels", fmt_count(channels.len() as f64), Some("with at least one subscriber".into()), GREEN);
-        metric(ui, "Pattern subscriptions", fmt_count(patterns as f64), Some("PUBSUB NUMPAT".into()), DIM);
-        metric(ui, "Subscribers total", fmt_count(channels.iter().map(|c| c.subscribers).sum::<i64>() as f64), None, DIM);
-        metric(ui, "Cluster bus messages", info.text("total_reads_processed").to_string(), Some("reads processed".into()), DIM);
+        metric(ui, "Channels", fmt_count(channels.len() as f64), Some("with at least one subscriber".into()), green());
+        metric(ui, "Pattern subscriptions", fmt_count(patterns as f64), Some("PUBSUB NUMPAT".into()), dim());
+        metric(ui, "Subscribers total", fmt_count(channels.iter().map(|c| c.subscribers).sum::<i64>() as f64), None, dim());
+        metric(ui, "Cluster bus messages", info.text("total_reads_processed").to_string(), Some("reads processed".into()), dim());
     });
     ui.horizontal(|ui| {
         if ui.button("Refresh").clicked() {
@@ -369,7 +369,7 @@ pub fn pubsub_view(app: &mut App, ui: &mut Ui) {
         }
         ui.label(
             RichText::new("Channel list comes from PUBSUB CHANNELS/NUMSUB; no subscription is opened by this tool.")
-                .color(DIM)
+                .color(dim())
                 .small(),
         );
     });
@@ -415,7 +415,7 @@ pub fn streams_view(app: &mut App, ui: &mut Ui) {
     };
 
     ui.horizontal(|ui| {
-        ui.label(RichText::new("Stream key").color(DIM));
+        ui.label(RichText::new("Stream key").color(dim()));
         ui.add(egui::TextEdit::singleline(&mut app.stream_key).desired_width(240.0).hint_text("orders"));
         if ui.button("Inspect").clicked() && !app.stream_key.trim().is_empty() {
             let key = app.stream_key.trim().to_string();
@@ -436,14 +436,14 @@ pub fn streams_view(app: &mut App, ui: &mut Ui) {
 
     let Some(stream) = stream else {
         ui.add_space(10.0);
-        ui.label(RichText::new("Enter a stream key to inspect its consumer groups.").color(DIM));
+        ui.label(RichText::new("Enter a stream key to inspect its consumer groups.").color(dim()));
         return;
     };
 
     ui.horizontal_wrapped(|ui| {
-        metric(ui, "Length", fmt_count(stream.length as f64), Some(stream.key.clone()), GREEN);
-        metric(ui, "Last id", stream.last_id.clone(), Some(format!("first {}", stream.first_id)), DIM);
-        metric(ui, "Consumer groups", fmt_count(stream.groups.len() as f64), None, DIM);
+        metric(ui, "Length", fmt_count(stream.length as f64), Some(stream.key.clone()), green());
+        metric(ui, "Last id", stream.last_id.clone(), Some(format!("first {}", stream.first_id)), dim());
+        metric(ui, "Consumer groups", fmt_count(stream.groups.len() as f64), None, dim());
     });
 
     section(ui, "Consumer groups");
@@ -453,13 +453,13 @@ pub fn streams_view(app: &mut App, ui: &mut Ui) {
         }
         ui.end_row();
         for group in &stream.groups {
-            ui.label(RichText::new(&group.name).color(GREEN));
+            ui.label(RichText::new(&group.name).color(green()));
             ui.label(fmt_count(group.consumers as f64));
-            ui.label(RichText::new(fmt_count(group.pending as f64)).color(if group.pending > 0 { AMBER } else { DIM }));
+            ui.label(RichText::new(fmt_count(group.pending as f64)).color(if group.pending > 0 { amber() } else { dim() }));
             ui.label(&group.last_delivered);
             ui.label(match group.lag {
-                Some(lag) => RichText::new(fmt_count(lag as f64)).color(if lag > 0 { AMBER } else { DIM }),
-                None => RichText::new("unknown").color(DIM),
+                Some(lag) => RichText::new(fmt_count(lag as f64)).color(if lag > 0 { amber() } else { dim() }),
+                None => RichText::new("unknown").color(dim()),
             });
             ui.end_row();
         }
@@ -469,7 +469,7 @@ pub fn streams_view(app: &mut App, ui: &mut Ui) {
             "Entries for the selected stream are shown in the key inspector. Trimming and \
              acknowledgement are destructive and are not exposed here yet.",
         )
-        .color(DIM)
+        .color(dim())
         .small(),
     );
 }

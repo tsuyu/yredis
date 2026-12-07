@@ -1,6 +1,6 @@
 //! Audit log viewer (spec section 19).
 
-use super::{section, AMBER, DIM, GREEN, RED};
+use super::{section, amber, dim, green, red};
 use crate::app::App;
 use crate::audit::AuditResult;
 use crate::util::{ellipsize, fmt_time};
@@ -9,7 +9,7 @@ use egui_extras::{Column, TableBuilder};
 
 pub fn view(app: &mut App, ui: &mut Ui) {
     ui.horizontal_wrapped(|ui| {
-        ui.label(RichText::new("Filter").color(DIM));
+        ui.label(RichText::new("Filter").color(dim()));
         ui.add(egui::TextEdit::singleline(&mut app.audit_filter).desired_width(240.0).hint_text("user, action, key"));
         if ui.button("Reload").clicked() {
             app.reload_audit();
@@ -18,7 +18,7 @@ pub fn view(app: &mut App, ui: &mut Ui) {
             let path = crate::config::data_dir();
             let _ = std::process::Command::new("explorer.exe").arg(path).spawn();
         }
-        ui.label(RichText::new(format!("{}", crate::audit::log_path().display())).color(DIM).small());
+        ui.label(RichText::new(format!("{}", crate::audit::log_path().display())).color(dim()).small());
     });
 
     let needle = app.audit_filter.to_lowercase();
@@ -64,10 +64,10 @@ pub fn view(app: &mut App, ui: &mut Ui) {
                     ui.label(RichText::new(&entry.user).small());
                 });
                 row.col(|ui| {
-                    ui.label(RichText::new(&entry.server).color(DIM).small());
+                    ui.label(RichText::new(&entry.server).color(dim()).small());
                 });
                 row.col(|ui| {
-                    ui.label(RichText::new(&entry.action).color(GREEN).small());
+                    ui.label(RichText::new(&entry.action).color(green()).small());
                 });
                 row.col(|ui| {
                     let hover = format!(
@@ -81,9 +81,9 @@ pub fn view(app: &mut App, ui: &mut Ui) {
                 });
                 row.col(|ui| {
                     let color = match entry.result {
-                        AuditResult::Success => GREEN,
-                        AuditResult::Failure => RED,
-                        AuditResult::Denied => AMBER,
+                        AuditResult::Success => green(),
+                        AuditResult::Failure => red(),
+                        AuditResult::Denied => amber(),
                     };
                     ui.label(RichText::new(entry.result.label()).color(color).small());
                 });
@@ -95,7 +95,7 @@ pub fn view(app: &mut App, ui: &mut Ui) {
             "Records are appended as JSON lines and are never rewritten by this tool. Failed and \
              refused actions are recorded alongside successful ones.",
         )
-        .color(DIM)
+        .color(dim())
         .small(),
     );
 }

@@ -1,6 +1,6 @@
 //! Real-time dashboard (spec section 4).
 
-use super::{chart, kv, metric, range_picker, require_connection, section, severity_color, AMBER, DIM, GREEN, RED};
+use super::{chart, kv, metric, range_picker, require_connection, section, severity_color, amber, dim, green, red};
 use crate::app::App;
 use crate::rds::Cmd;
 use crate::util::{fmt_bytes, fmt_count, fmt_duration, fmt_ms, fmt_rate};
@@ -34,22 +34,22 @@ pub fn view(app: &mut App, ui: &mut Ui) {
     let (status, status_color) = health(&state, app);
     ui.horizontal(|ui| {
         ui.label(RichText::new(status).color(status_color).size(20.0).strong());
-        ui.label(RichText::new(format!("Redis {}", info.text("redis_version"))).color(DIM));
-        ui.label(RichText::new(format!("role {}", info.role())).color(DIM));
+        ui.label(RichText::new(format!("Redis {}", info.text("redis_version"))).color(dim()));
+        ui.label(RichText::new(format!("role {}", info.role())).color(dim()));
         ui.label(
             RichText::new(format!(
                 "uptime {}",
                 info.int("uptime_in_seconds").map(fmt_duration).unwrap_or_else(|| "-".into())
             ))
-            .color(DIM),
+            .color(dim()),
         );
-        ui.label(RichText::new(format!("{} keys", fmt_count(info.total_keys() as f64))).color(DIM));
+        ui.label(RichText::new(format!("{} keys", fmt_count(info.total_keys() as f64))).color(dim()));
     });
     ui.add_space(6.0);
 
     egui::ScrollArea::vertical().show(ui, |ui| {
         ui.horizontal_wrapped(|ui| {
-            metric(ui, "Commands/sec", fmt_rate(ops), Some(format!("{} total", fmt_count(info.num("total_commands_processed").unwrap_or(0.0)))), GREEN);
+            metric(ui, "Commands/sec", fmt_rate(ops), Some(format!("{} total", fmt_count(info.num("total_commands_processed").unwrap_or(0.0)))), green());
             metric(
                 ui,
                 "Memory used",
@@ -58,9 +58,9 @@ pub fn view(app: &mut App, ui: &mut Ui) {
                     Some(max) => format!("of {} limit", fmt_bytes(max)),
                     None => "no maxmemory set".into(),
                 }),
-                ratio.map(|r| severity_color(r, app.thresholds.memory_warn, app.thresholds.memory_critical)).unwrap_or(GREEN),
+                ratio.map(|r| severity_color(r, app.thresholds.memory_warn, app.thresholds.memory_critical)).unwrap_or(green()),
             );
-            metric(ui, "Memory peak", fmt_bytes(peak), Some(format!("fragmentation {frag:.2}")), if frag >= app.thresholds.fragmentation_warn { AMBER } else { DIM });
+            metric(ui, "Memory peak", fmt_bytes(peak), Some(format!("fragmentation {frag:.2}")), if frag >= app.thresholds.fragmentation_warn { amber() } else { dim() });
             metric(
                 ui,
                 "Hit rate",
@@ -71,16 +71,16 @@ pub fn view(app: &mut App, ui: &mut Ui) {
                     fmt_count(info.num("keyspace_misses").unwrap_or(0.0))
                 )),
                 match hit {
-                    Some(h) if h * 100.0 < app.thresholds.hit_rate_warn => AMBER,
-                    _ => GREEN,
+                    Some(h) if h * 100.0 < app.thresholds.hit_rate_warn => amber(),
+                    _ => green(),
                 },
             );
-            metric(ui, "Connected clients", fmt_count(clients), Some(format!("{} blocked", fmt_count(blocked))), if blocked > 0.0 { AMBER } else { GREEN });
-            metric(ui, "Evicted keys", fmt_count(evicted), Some(format!("{} expired", fmt_count(expired))), if evicted > 0.0 { RED } else { GREEN });
-            metric(ui, "Rejected connections", fmt_count(rejected), Some(format!("maxclients {}", info.text("maxclients"))), if rejected > 0.0 { AMBER } else { GREEN });
-            metric(ui, "Redis CPU", format!("{cpu:.0}%"), Some("share of one core".into()), if cpu > 85.0 { AMBER } else { GREEN });
-            metric(ui, "Network in", format!("{}/s", fmt_bytes(net_in)), None, DIM);
-            metric(ui, "Network out", format!("{}/s", fmt_bytes(net_out)), None, DIM);
+            metric(ui, "Connected clients", fmt_count(clients), Some(format!("{} blocked", fmt_count(blocked))), if blocked > 0.0 { amber() } else { green() });
+            metric(ui, "Evicted keys", fmt_count(evicted), Some(format!("{} expired", fmt_count(expired))), if evicted > 0.0 { red() } else { green() });
+            metric(ui, "Rejected connections", fmt_count(rejected), Some(format!("maxclients {}", info.text("maxclients"))), if rejected > 0.0 { amber() } else { green() });
+            metric(ui, "Redis CPU", format!("{cpu:.0}%"), Some("share of one core".into()), if cpu > 85.0 { amber() } else { green() });
+            metric(ui, "Network in", format!("{}/s", fmt_bytes(net_in)), None, dim());
+            metric(ui, "Network out", format!("{}/s", fmt_bytes(net_out)), None, dim());
             metric(
                 ui,
                 "Persistence",
@@ -89,7 +89,7 @@ pub fn view(app: &mut App, ui: &mut Ui) {
                     "AOF {}",
                     if info.int("aof_enabled").unwrap_or(0) == 1 { "on" } else { "off" }
                 )),
-                if info.text("rdb_last_bgsave_status") == "ok" { GREEN } else { RED },
+                if info.text("rdb_last_bgsave_status") == "ok" { green() } else { red() },
             );
             metric(
                 ui,
@@ -100,8 +100,8 @@ pub fn view(app: &mut App, ui: &mut Ui) {
                     _ => format!("link {}", info.text("master_link_status")),
                 }),
                 match info.role() {
-                    "slave" if info.text("master_link_status") != "up" => RED,
-                    _ => GREEN,
+                    "slave" if info.text("master_link_status") != "up" => red(),
+                    _ => green(),
                 },
             );
         });
@@ -111,7 +111,7 @@ pub fn view(app: &mut App, ui: &mut Ui) {
         let window = app.window();
 
         section(ui, "Throughput");
-        chart(ui, &state, "ops-chart", 150.0, window, &[("ops", "commands/sec", GREEN)], fmt_count);
+        chart(ui, &state, "ops-chart", 150.0, window, &[("ops", "commands/sec", green())], fmt_count);
 
         section(ui, "Memory");
         chart(
@@ -120,7 +120,7 @@ pub fn view(app: &mut App, ui: &mut Ui) {
             "mem-chart",
             150.0,
             window,
-            &[("memory_used", "used", GREEN), ("memory_rss", "rss", AMBER)],
+            &[("memory_used", "used", green()), ("memory_rss", "rss", amber())],
             fmt_bytes,
         );
 
@@ -131,12 +131,12 @@ pub fn view(app: &mut App, ui: &mut Ui) {
             "clients-chart",
             120.0,
             window,
-            &[("clients", "connected", GREEN), ("blocked_clients", "blocked", RED)],
+            &[("clients", "connected", green()), ("blocked_clients", "blocked", red())],
             fmt_count,
         );
 
         section(ui, "Hit rate (%)");
-        chart(ui, &state, "hit-chart", 110.0, window, &[("hit_rate", "hit rate", GREEN)], |v| format!("{v:.0}%"));
+        chart(ui, &state, "hit-chart", 110.0, window, &[("hit_rate", "hit rate", green())], |v| format!("{v:.0}%"));
 
         section(ui, "Network");
         chart(
@@ -145,7 +145,7 @@ pub fn view(app: &mut App, ui: &mut Ui) {
             "net-chart",
             120.0,
             window,
-            &[("net_in", "in", GREEN), ("net_out", "out", AMBER)],
+            &[("net_in", "in", green()), ("net_out", "out", amber())],
             fmt_bytes,
         );
 
@@ -156,13 +156,13 @@ pub fn view(app: &mut App, ui: &mut Ui) {
             "evict-chart",
             110.0,
             window,
-            &[("evicted_rate", "evicted", RED), ("expired_rate", "expired", AMBER)],
+            &[("evicted_rate", "evicted", red()), ("expired_rate", "expired", amber())],
             |v| format!("{v:.0}"),
         );
 
         if state.metrics.get("latency_p50").is_some_and(|s| !s.is_empty()) {
             section(ui, "Command latency (mean p50 across commands)");
-            chart(ui, &state, "lat-chart", 110.0, window, &[("latency_p50", "p50", AMBER)], fmt_ms);
+            chart(ui, &state, "lat-chart", 110.0, window, &[("latency_p50", "p50", amber())], fmt_ms);
         }
 
         section(ui, "Server");
@@ -214,8 +214,8 @@ fn health(state: &crate::rds::ServerState, app: &App) -> (&'static str, egui::Co
     let findings = crate::advisor::analyze(state, &app.thresholds);
     let worst = findings.iter().map(|f| f.severity).max().unwrap_or(crate::advisor::Severity::Ok);
     match worst {
-        crate::advisor::Severity::Critical => ("ATTENTION", RED),
-        crate::advisor::Severity::Warn => ("DEGRADED", AMBER),
-        _ => ("HEALTHY", GREEN),
+        crate::advisor::Severity::Critical => ("ATTENTION", red()),
+        crate::advisor::Severity::Warn => ("DEGRADED", amber()),
+        _ => ("HEALTHY", green()),
     }
 }

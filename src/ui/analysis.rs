@@ -3,7 +3,7 @@
 //! Both walk the keyspace with SCAN in batches and report on a sample, so the
 //! numbers are labelled as sampled unless the scan covered every key.
 
-use super::{metric, require_connection, section, AMBER, DIM, GREEN, RED};
+use super::{metric, require_connection, section, amber, dim, green, red};
 use crate::app::App;
 use crate::rds::Cmd;
 use crate::util::{ago, ellipsize, fmt_bytes, fmt_count, fmt_duration, fmt_percent};
@@ -14,7 +14,7 @@ use std::sync::Arc;
 /// Scan controls shared by both analyzers.
 fn scan_controls(app: &mut App, ui: &mut Ui, busy: Option<String>, progress: Option<(u64, u64)>, run: Cmd) {
     ui.horizontal_wrapped(|ui| {
-        ui.label(RichText::new("Sample").color(DIM));
+        ui.label(RichText::new("Sample").color(dim()));
         ui.add_enabled_ui(!app.analysis_ui.full_scan, |ui| {
             ui.add(
                 egui::DragValue::new(&mut app.analysis_ui.sample_limit)
@@ -24,7 +24,7 @@ fn scan_controls(app: &mut App, ui: &mut Ui, busy: Option<String>, progress: Opt
             );
         });
         ui.checkbox(&mut app.analysis_ui.full_scan, "Scan every key");
-        ui.label(RichText::new("Prefix depth").color(DIM));
+        ui.label(RichText::new("Prefix depth").color(dim()));
         ui.add(egui::DragValue::new(&mut app.analysis_ui.prefix_depth).range(1..=5));
 
         let running = busy.is_some();
@@ -42,7 +42,7 @@ fn scan_controls(app: &mut App, ui: &mut Ui, busy: Option<String>, progress: Opt
                     } else {
                         format!("{} keys", fmt_count(done as f64))
                     })
-                    .color(AMBER),
+                    .color(amber()),
                 );
             }
             if ui.button("Cancel").clicked()
@@ -56,7 +56,7 @@ fn scan_controls(app: &mut App, ui: &mut Ui, busy: Option<String>, progress: Opt
             "Sampling uses SCAN in batches with a short pause between them, so the server keeps \
              serving traffic. Full scans on a large keyspace take proportionally longer.",
         )
-        .color(DIM)
+        .color(dim())
         .small(),
     );
 }
@@ -83,24 +83,24 @@ pub fn memory_view(app: &mut App, ui: &mut Ui) {
 
     let used = info.num("used_memory").unwrap_or(0.0);
     ui.horizontal_wrapped(|ui| {
-        metric(ui, "Used", fmt_bytes(used), Some(format!("rss {}", fmt_bytes(info.num("used_memory_rss").unwrap_or(0.0)))), GREEN);
-        metric(ui, "Peak", fmt_bytes(info.num("used_memory_peak").unwrap_or(0.0)), None, DIM);
-        metric(ui, "Dataset", fmt_bytes(info.num("used_memory_dataset").unwrap_or(0.0)), Some(format!("overhead {}", fmt_bytes(info.num("used_memory_overhead").unwrap_or(0.0)))), DIM);
+        metric(ui, "Used", fmt_bytes(used), Some(format!("rss {}", fmt_bytes(info.num("used_memory_rss").unwrap_or(0.0)))), green());
+        metric(ui, "Peak", fmt_bytes(info.num("used_memory_peak").unwrap_or(0.0)), None, dim());
+        metric(ui, "Dataset", fmt_bytes(info.num("used_memory_dataset").unwrap_or(0.0)), Some(format!("overhead {}", fmt_bytes(info.num("used_memory_overhead").unwrap_or(0.0)))), dim());
         metric(
             ui,
             "Fragmentation",
             format!("{:.2}", info.num("mem_fragmentation_ratio").unwrap_or(0.0)),
             Some(format!("allocator {}", info.text("mem_allocator"))),
-            if info.num("mem_fragmentation_ratio").unwrap_or(0.0) >= app.thresholds.fragmentation_warn { AMBER } else { GREEN },
+            if info.num("mem_fragmentation_ratio").unwrap_or(0.0) >= app.thresholds.fragmentation_warn { amber() } else { green() },
         );
         metric(
             ui,
             "Limit",
             info.maxmemory().map(fmt_bytes).unwrap_or_else(|| "none".into()),
             Some(format!("policy {}", info.text("maxmemory_policy"))),
-            if info.maxmemory().is_none() { AMBER } else { GREEN },
+            if info.maxmemory().is_none() { amber() } else { green() },
         );
-        metric(ui, "Lua / functions", fmt_bytes(info.num("used_memory_lua").unwrap_or(0.0)), Some(format!("scripts {}", info.text("number_of_cached_scripts"))), DIM);
+        metric(ui, "Lua / functions", fmt_bytes(info.num("used_memory_lua").unwrap_or(0.0)), Some(format!("scripts {}", info.text("number_of_cached_scripts"))), dim());
     });
 
     section(ui, "Memory by database");
@@ -123,7 +123,7 @@ pub fn memory_view(app: &mut App, ui: &mut Ui) {
 
     let Some(analysis) = analysis else {
         ui.add_space(10.0);
-        ui.label(RichText::new("Run the analysis to see memory by prefix and the largest keys.").color(DIM));
+        ui.label(RichText::new("Run the analysis to see memory by prefix and the largest keys.").color(dim()));
         return;
     };
 
@@ -136,10 +136,10 @@ pub fn memory_view(app: &mut App, ui: &mut Ui) {
             fmt_count(analysis.total_keys_in_db as f64),
             analysis.db
         )));
-        ui.label(RichText::new(format!("sampled bytes {}", fmt_bytes(analysis.sampled_bytes as f64))).color(DIM));
-        ui.label(RichText::new(format!("average key {}", fmt_bytes(analysis.avg_key_bytes))).color(DIM));
+        ui.label(RichText::new(format!("sampled bytes {}", fmt_bytes(analysis.sampled_bytes as f64))).color(dim()));
+        ui.label(RichText::new(format!("average key {}", fmt_bytes(analysis.avg_key_bytes))).color(dim()));
         if let Some(at) = analysis.finished_at {
-            ui.label(RichText::new(ago(at)).color(DIM).small());
+            ui.label(RichText::new(ago(at)).color(dim()).small());
         }
     });
     if !analysis.complete {
@@ -147,7 +147,7 @@ pub fn memory_view(app: &mut App, ui: &mut Ui) {
             RichText::new(format!(
                 "Partial scan: figures below cover the sample only. Scaled to the whole database they would be about {factor:.1}x larger."
             ))
-            .color(AMBER)
+            .color(amber())
             .small(),
         );
     }
@@ -213,10 +213,10 @@ pub fn memory_view(app: &mut App, ui: &mut Ui) {
                     ui.label(ellipsize(&item.key, 80)).on_hover_text(&item.key);
                 });
                 row.col(|ui| {
-                    ui.label(RichText::new(item.key_type.label()).color(DIM).small());
+                    ui.label(RichText::new(item.key_type.label()).color(dim()).small());
                 });
                 row.col(|ui| {
-                    let color = if item.memory_bytes >= threshold { RED } else { DIM };
+                    let color = if item.memory_bytes >= threshold { red() } else { dim() };
                     ui.label(RichText::new(fmt_bytes(item.memory_bytes as f64)).color(color));
                 });
                 row.col(|ui| {
@@ -238,8 +238,8 @@ pub fn memory_view(app: &mut App, ui: &mut Ui) {
     if let Some(worst) = analysis.largest.first()
         && worst.memory_bytes >= threshold {
             ui.add_space(6.0);
-            egui::Frame::group(ui.style()).fill(egui::Color32::from_rgb(48, 28, 26)).show(ui, |ui| {
-                ui.label(RichText::new("Large key detected").color(RED).strong());
+            egui::Frame::group(ui.style()).fill(super::danger_fill()).show(ui, |ui| {
+                ui.label(RichText::new("Large key detected").color(red()).strong());
                 ui.label(format!(
                     "{} - {} ({})",
                     worst.key,
@@ -251,7 +251,7 @@ pub fn memory_view(app: &mut App, ui: &mut Ui) {
                         "Inspect the key before acting on it. Deleting a large key synchronously \
                          blocks Redis; UNLINK or lazy-free is the safer path when removal is intended.",
                     )
-                    .color(DIM)
+                    .color(dim())
                     .small(),
                 );
             });
@@ -272,9 +272,9 @@ pub fn ttl_view(app: &mut App, ui: &mut Ui) {
 
     if let Some(current) = info.keyspace.iter().find(|k| k.index == db) {
         ui.horizontal_wrapped(|ui| {
-            metric(ui, "Keys in db", fmt_count(current.keys as f64), Some(format!("db{db}")), GREEN);
-            metric(ui, "With expiry", fmt_count(current.expires as f64), Some(fmt_percent(current.expires as f64 / current.keys.max(1) as f64)), DIM);
-            metric(ui, "Average TTL", fmt_duration((current.avg_ttl_ms / 1000) as i64), Some("as reported by INFO".into()), DIM);
+            metric(ui, "Keys in db", fmt_count(current.keys as f64), Some(format!("db{db}")), green());
+            metric(ui, "With expiry", fmt_count(current.expires as f64), Some(fmt_percent(current.expires as f64 / current.keys.max(1) as f64)), dim());
+            metric(ui, "Average TTL", fmt_duration((current.avg_ttl_ms / 1000) as i64), Some("as reported by INFO".into()), dim());
         });
     }
 
@@ -284,24 +284,24 @@ pub fn ttl_view(app: &mut App, ui: &mut Ui) {
 
     let Some(analysis) = analysis else {
         ui.add_space(10.0);
-        ui.label(RichText::new("Run the analysis to see the TTL distribution.").color(DIM));
+        ui.label(RichText::new("Run the analysis to see the TTL distribution.").color(dim()));
         return;
     };
 
     ui.add_space(6.0);
     ui.horizontal_wrapped(|ui| {
-        metric(ui, "Expiring < 1 min", fmt_count(analysis.expiring_under_1m as f64), None, AMBER);
-        metric(ui, "Expiring < 5 min", fmt_count(analysis.expiring_under_5m as f64), None, AMBER);
-        metric(ui, "Expiring < 1 hour", fmt_count(analysis.expiring_under_1h as f64), None, GREEN);
-        metric(ui, "Expiring later", fmt_count(analysis.expiring_over_1h as f64), None, GREEN);
+        metric(ui, "Expiring < 1 min", fmt_count(analysis.expiring_under_1m as f64), None, amber());
+        metric(ui, "Expiring < 5 min", fmt_count(analysis.expiring_under_5m as f64), None, amber());
+        metric(ui, "Expiring < 1 hour", fmt_count(analysis.expiring_under_1h as f64), None, green());
+        metric(ui, "Expiring later", fmt_count(analysis.expiring_over_1h as f64), None, green());
         metric(
             ui,
             "No expiration",
             fmt_count(analysis.no_expiry as f64),
             Some(fmt_percent(analysis.no_expiry as f64 / analysis.sampled_keys.max(1) as f64)),
-            if analysis.no_expiry > 0 { AMBER } else { GREEN },
+            if analysis.no_expiry > 0 { amber() } else { green() },
         );
-        metric(ui, "Average TTL", fmt_duration(analysis.avg_ttl_secs as i64), Some("of keys that expire".into()), DIM);
+        metric(ui, "Average TTL", fmt_duration(analysis.avg_ttl_secs as i64), Some("of keys that expire".into()), dim());
     });
 
     ui.label(
@@ -312,14 +312,14 @@ pub fn ttl_view(app: &mut App, ui: &mut Ui) {
             analysis.db,
             if analysis.complete { " (complete)" } else { " (partial sample)" }
         ))
-        .color(DIM),
+        .color(dim()),
     );
 
     let no_ttl_ratio = analysis.no_expiry as f64 / analysis.sampled_keys.max(1) as f64;
     if no_ttl_ratio > 0.5 && analysis.no_expiry > 1000 {
         ui.add_space(6.0);
-        egui::Frame::group(ui.style()).fill(egui::Color32::from_rgb(48, 40, 22)).show(ui, |ui| {
-            ui.label(RichText::new("WARNING").color(AMBER).strong());
+        egui::Frame::group(ui.style()).fill(super::warn_fill()).show(ui, |ui| {
+            ui.label(RichText::new("WARNING").color(amber()).strong());
             ui.label(format!(
                 "{} sampled keys have no TTL ({} of the sample).",
                 fmt_count(analysis.no_expiry as f64),
@@ -331,7 +331,7 @@ pub fn ttl_view(app: &mut App, ui: &mut Ui) {
                      volatile-* eviction policy they can never be evicted, so Redis will refuse \
                      writes once maxmemory is reached.",
                 )
-                .color(DIM)
+                .color(dim())
                 .small(),
             );
         });
@@ -365,7 +365,7 @@ pub fn ttl_view(app: &mut App, ui: &mut Ui) {
                     ui.label(fmt_count(*keys as f64));
                 });
                 row.col(|ui| {
-                    ui.label(RichText::new(fmt_count(*no_ttl as f64)).color(if *no_ttl > 0 { AMBER } else { DIM }));
+                    ui.label(RichText::new(fmt_count(*no_ttl as f64)).color(if *no_ttl > 0 { amber() } else { dim() }));
                 });
                 row.col(|ui| {
                     let covered = 1.0 - (*no_ttl as f64 / (*keys).max(1) as f64);
