@@ -1,0 +1,153 @@
+# Checks and a Windows build for yRedis on the company GitLab
+# (git.osdec.gov.my/tsuyu/yredis), following yGit and yPDF.
+#
+# The runner there is Linux with a Docker executor and there is no Windows
+# runner, so:
+#
+#   * lint and build cross-compile with cargo-xwin to x86_64-pc-windows-msvc,
+#     the only target yRedis ships for. cargo-xwin downloads the Microsoft CRT
+#     and Windows SDK, which means accepting Microsoft's licence:
+#     https://go.microsoft.com/fwlink/?LinkId=2086102
+#   * the tests run on Linux, because a Windows test binary cannot execute on
+#     this runner. They cover the INFO / CLIENT LIST parsers, the metrics
+#     helpers and the formatting helpers; nothing in them opens a window.
+#
+# cargo fmt --check is deliberately absent: this tree predates rustfmt and is
+# not formatted yet, so the job would fail on day one for 250+ unrelated hunks.
+# Run `cargo fmt --all` once, then add it to lint.
+#
+# lint: every push. test: every push. build:windows: started by hand from the
+# pipeline page on the default branch, or automatically on a v* tag.
+
+default:
+  image: rust:1.100.1       # matches the toolchain the project is developed on
+  interruptible: true       # a newer pipeline on the same branch cancels this one
+
+stages: [check, build]
+
+variables:
+  CARGO_HOME: "$CI_PROJECT_DIR/.cargo-home"
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"    # smaller cache, faster build
+  # The runner's connection to crates.io stalls now and then: wait longer and retry more.
+  CARGO_HTTP_TIMEOUT: "120"
+  CARGO_NET_RETRY: "10"
+  CARGO_HTTP_MULTIPLEXING: "false"
+  XWIN_ARCH: x86_64
+  XWIN_CACHE_DIR: "$CI_PROJECT_DIR/.xwin-cache"
+  XWIN_VERSION_TAG: v0.24.2
+  XWIN_SHA256: b17075336a26dbbb11e6ad02c91b198da175f2fab7e252ca60cce532ab61337d
+  # Static C runtime, so the exe needs no Visual C++ redistributable on the
+  # machine it is copied to. .cargo/config.toml says the same, but rustflags
+  # from the environment win over it and cargo-xwin sets some.
+  CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: "-C target-feature=+crt-static"
+
+.linux-deps:
+  before_script:
+    # eframe builds against GTK on Linux for its native file dialog, and winit
+    # against xkbcommon/wayland/xcb for windowing and input. None of that is in
+    # the rust image, and the tests link all of it even though they never open
+    # a window.
+    - apt-get update -qq
+    - apt-get install -y -qq --no-install-recommends
+      pkg-config libgtk-3-dev libxkbcommon-dev libwayland-dev
+      libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev
+
+.xwin-setup:
+  before_script:
+    - apt-get update -qq
+    - apt-get install -y -qq --no-install-recommends clang lld llvm cmake ninja-build nasm
+    # cargo-xwin calls these by their Windows-style names; Debian ships the
+    # GNU-named binaries and may not provide the aliases.
+    - command -v clang-cl || ln -s "$(command -v clang)" /usr/local/bin/clang-cl
+    - command -v llvm-lib || ln -s "$(command -v llvm-ar)" /usr/local/bin/llvm-lib
+    - command -v lld-link || ln -s "$(command -v ld.lld)" /usr/local/bin/lld-link
+    - clang --version | head -1; nasm -v
+    - rustup target add x86_64-pc-windows-msvc
+    - rustup component add llvm-tools
+    - curl -fsSL --retry 5 -o /tmp/cargo-xwin.tar.gz "https://github.com/rust-cross/cargo-xwin/releases/download/$XWIN_VERSION_TAG/cargo-xwin-$XWIN_VERSION_TAG.x86_64-unknown-linux-musl.tar.gz"
+    - echo "$XWIN_SHA256  /tmp/cargo-xwin.tar.gz" | sha256sum -c -
+    - tar -xzf /tmp/cargo-xwin.tar.gz -C /usr/local/bin cargo-xwin
+
+lint:
+  extends: .xwin-setup
+  stage: check
+  timeout: 60 minutes
+  cache:
+    key: windows-lint
+    when: always             # keep the downloads even if the job fails
+    paths:
+      - .cargo-home/registry
+      - .cargo-home/git
+      - .xwin-cache/
+      - target/
+  script:
+    - rustup component add clippy
+    # Against the Windows target, because that is what ships: a dependency can
+    # compile on Linux and still fail here, and the reverse. -D warnings makes
+    # this job the only gate on clippy: nothing else runs it.
+    - cargo xwin clippy --all-targets --locked --target x86_64-pc-windows-msvc -- -D warnings
+
+test:
+  extends: .linux-deps
+  stage: check
+  timeout: 60 minutes
+  cache:
+    key: linux-test
+    when: always
+    paths:
+      - .cargo-home/registry
+      - .cargo-home/git
+      - target/
+  script:
+    # --no-fail-fast so one failing test target does not hide the ones after it:
+    # a single run should report everything that is wrong, not the first thing.
+    - cargo test --locked --no-fail-fast
+
+build:windows:
+  extends: .xwin-setup
+  stage: build
+  rules:
+    # A v* tag is a release, so it builds without being asked. Everywhere else
+    # it stays manual: a full cross build takes long enough that running it on
+    # every push would be a queue, and the lint job already proves the crate
+    # compiles for this target. Start it from the pipeline page when a build is
+    # wanted.
+    - if: $CI_COMMIT_TAG =~ /^v/
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
+      allow_failure: true    # the pipeline counts as passed when nobody starts it
+  timeout: 60 minutes
+  variables:
+    TARGET: x86_64-pc-windows-msvc
+  cache:
+    key: windows-release
+    when: always
+    paths:
+      - .cargo-home/registry
+      - .cargo-home/git
+      - .xwin-cache/
+      - target/
+  script:
+    - cargo xwin build --release --locked --target "$TARGET"
+    # The exe is the whole deliverable; the sha256 travels with it so whoever
+    # copies it to a Windows box can check what they got.
+    - cp "target/$TARGET/release/yRedis.exe" .
+    - llvm-objdump -p yRedis.exe | grep -i 'DLL Name'
+    # Fail if the exe still imports the Visual C++ runtime: crt-static was lost,
+    # and it would then only run on a machine that has the redistributable.
+    # (Not "! cmd": bash's errexit ignores a negated command, so it could never
+    # fail the job.)
+    - |
+      if llvm-objdump -p yRedis.exe | grep -iE 'vcruntime|msvcp|api-ms-win-crt|ucrtbase'; then
+        echo "yRedis.exe imports the Visual C++ runtime: crt-static was lost"; exit 1
+      fi
+    - sha256sum yRedis.exe > yRedis.exe.sha256
+    - cat yRedis.exe.sha256
+  artifacts:
+    name: "yredis-$CI_COMMIT_REF_SLUG-$CI_COMMIT_SHORT_SHA"
+    paths:
+      - yRedis.exe
+      - yRedis.exe.sha256
+    expire_in: 2 weeks

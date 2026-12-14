@@ -138,3 +138,21 @@ changeable from the same machine - it constrains mistakes, not an attacker.
 
 `cargo test` covers the `INFO`/`CLIENT LIST` parsers, prefix bucketing and the
 formatting helpers. Redis-facing paths need a live server and are not covered.
+
+## Building on GitLab
+
+[.gitlab-ci.yml](.gitlab-ci.yml) runs on `git.osdec.gov.my/tsuyu/yredis`. The
+runner is Linux, so the Windows target is cross-compiled with `cargo-xwin`;
+the tests instead run on Linux, since a Windows test binary cannot execute
+there.
+
+| Job | When | What it does |
+| --- | --- | --- |
+| `lint` | every push | `cargo xwin clippy --all-targets -D warnings` for `x86_64-pc-windows-msvc` |
+| `test` | every push | `cargo test --locked` on Linux |
+| `build:windows` | manual on the default branch, automatic on a `v*` tag | release build; artifact is `yRedis.exe` plus its `.sha256` |
+
+`cargo fmt --check` is not part of the pipeline yet: the tree is not formatted,
+so run `cargo fmt --all` first and the check can be added to `lint`. The exe
+links the C runtime statically ([.cargo/config.toml](.cargo/config.toml)), so it
+runs on a Windows machine with no Visual C++ redistributable.

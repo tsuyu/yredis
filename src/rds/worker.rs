@@ -263,7 +263,7 @@ fn run_command(ctx: &WorkerCtx, c: &mut redis::Connection, cmd: Cmd) {
                         }
                     }
                     let patterns: i64 = redis::cmd("PUBSUB").arg("NUMPAT").query(c).unwrap_or(0);
-                    list.sort_by(|a, b| b.subscribers.cmp(&a.subscribers));
+                    list.sort_by_key(|a| std::cmp::Reverse(a.subscribers));
                     with_state(ctx, |s| {
                         s.pubsub = list.clone();
                         s.pubsub_patterns = patterns;
@@ -1029,7 +1029,7 @@ fn analyze_memory(ctx: &WorkerCtx, c: &mut redis::Connection, sample_limit: u64,
         }
         // Keep the top list bounded while scanning.
         if largest.len() > 512 {
-            largest.sort_by(|a, b| b.memory_bytes.cmp(&a.memory_bytes));
+            largest.sort_by_key(|a| std::cmp::Reverse(a.memory_bytes));
             largest.truncate(100);
         }
 
@@ -1046,12 +1046,12 @@ fn analyze_memory(ctx: &WorkerCtx, c: &mut redis::Connection, sample_limit: u64,
         }
     }
 
-    largest.sort_by(|a, b| b.memory_bytes.cmp(&a.memory_bytes));
+    largest.sort_by_key(|a| std::cmp::Reverse(a.memory_bytes));
     largest.truncate(100);
     analysis.largest = largest;
     analysis.prefixes = {
         let mut list: Vec<PrefixUsage> = buckets.into_values().collect();
-        list.sort_by(|a, b| b.bytes.cmp(&a.bytes));
+        list.sort_by_key(|a| std::cmp::Reverse(a.bytes));
         list.truncate(200);
         list
     };
@@ -1154,7 +1154,7 @@ fn analyze_ttl(ctx: &WorkerCtx, c: &mut redis::Connection, sample_limit: u64, de
     analysis.by_prefix = {
         let mut list: Vec<(String, u64, u64)> =
             buckets.into_iter().map(|(prefix, (keys, none))| (prefix, keys, none)).collect();
-        list.sort_by(|a, b| b.1.cmp(&a.1));
+        list.sort_by_key(|a| std::cmp::Reverse(a.1));
         list.truncate(200);
         list
     };

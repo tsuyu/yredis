@@ -432,7 +432,7 @@ pub fn analyze(state: &ServerState, t: &AdvisorThresholds) -> Vec<Finding> {
         });
     }
 
-    findings.sort_by(|a, b| b.severity.cmp(&a.severity));
+    findings.sort_by_key(|f| std::cmp::Reverse(f.severity));
     findings
 }
 

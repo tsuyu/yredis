@@ -6,6 +6,10 @@
 # Cargo.lock is intentionally NOT ignored: this crate is a binary, so the
 # lockfile is committed to keep builds reproducible.
 
+# CI caches (GitLab runner: CARGO_HOME and the cargo-xwin downloads live here)
+/.cargo-home/
+/.xwin-cache/
+
 # Editors / IDEs
 .vscode/
 .idea/

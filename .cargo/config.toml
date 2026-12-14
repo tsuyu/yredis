@@ -1,0 +1,5 @@
+# Link the C runtime into the binary, so the exe runs on a Windows machine that
+# has no Visual C++ redistributable installed. CI passes the same flag through
+# CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS (see .gitlab-ci.yml).
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

@@ -416,7 +416,7 @@ pub fn chart(
                 if points.is_empty() {
                     continue;
                 }
-                plot.line(Line::new(*label, PlotPoints::from(points)).color(*color).width(1.6));
+                plot.line(Line::new(*label, PlotPoints::from(points)).color(*color).width(1.6_f32));
             }
         });
 }
